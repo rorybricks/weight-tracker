@@ -9,6 +9,7 @@ on:
 permissions:
   contents: read
   packages: write
+  metadata: read
 
 concurrency:
   group: weight-tracker-publish-${{ github.repository }}
