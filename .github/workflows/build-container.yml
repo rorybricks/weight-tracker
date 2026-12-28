@@ -52,7 +52,6 @@ jobs:
             -e TRACKER_SECRET=44be9e635a5de99db3dbb31fb4c749978b9a65c3578de80932aa64c147b33231b53843196d7779e69bfd997e48740a3e5df42446a4796450321a6eb0549389 \
             -e TRACKER_INSECURE_HTTP=1 \
             -p 127.0.0.1:8080:8080 "${IMAGE}:sha-${GITHUB_SHA}"
-          trap 'docker logs weight-tracker-test; docker rm -f weight-tracker-test' EXIT
           curl --fail --silent --show-error --retry 10 --retry-connrefused \
             --retry-delay 1 --max-time 5 http://127.0.0.1:8080/ \
             -o /tmp/weight-tracker-test.html
