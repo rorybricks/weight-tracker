@@ -181,3 +181,7 @@ assert.match(run('lastDownload'),/avg_waist_to_height_ratio/);
 run("$('exportWeekly').onclick()");
 assert.match(run('lastDownload'),/change_waist_to_height_ratio/);
 console.log('PASS: waist-to-height ratio, calendar placement and selection, chart tooltip logic, theme persistence and CSV exports.');
+assert.equal(run('goalProgress(82,79,76)'),50);
+assert.equal(run('goalProgress(76,79,82)'),50);
+run("$('goalDate').value='2027-05-01';$('goalsForm').submit({preventDefault(){}})");
+assert.equal(run('state.goals.targetDate'),'2027-05-01');

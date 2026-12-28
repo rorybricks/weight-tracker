@@ -76,12 +76,12 @@
 <div id="formMessage" class="message" aria-live="polite"></div></form></div>
 </section>
 <section class="card calendar-card"><div class="history-head"><div><h2>Measurement calendar</h2><p class="subtitle" id="calendarCount">Select a date to add or edit a measurement.</p></div><button type="button" class="secondary" id="calendarToday">This month</button></div><div class="calendar-head"><button type="button" class="secondary" id="calendarPrev" aria-label="Previous month">‹</button><strong id="calendarMonth" aria-live="polite"></strong><button type="button" class="secondary" id="calendarNext" aria-label="Next month">›</button></div><div class="calendar-grid" aria-hidden="true"><span class="calendar-weekday">Mon</span><span class="calendar-weekday">Tue</span><span class="calendar-weekday">Wed</span><span class="calendar-weekday">Thu</span><span class="calendar-weekday">Fri</span><span class="calendar-weekday">Sat</span><span class="calendar-weekday">Sun</span></div><div id="calendarDays" class="calendar-grid" role="group" aria-label="Measurement dates"></div><div class="calendar-legend"><span class="calendar-swatch"></span><span class="help">Measurement recorded</span><span class="help">· Tap a day to add or edit</span></div></section>
-<section class="card goals-card"><h2>Personal goals</h2><p class="subtitle">Optional reference values for your charts and dashboard. Leave blank to remove a goal.</p>
+<section class="card goals-card"><h2>Personal goals</h2><p class="subtitle">Set optional targets and track progress from your first recorded measurement. Leave blank to remove a goal.</p>
 <form id="goalsForm"><div class="goal-fields">
 <div><label for="goalWeight">Weight goal</label><div class="field"><input id="goalWeight" type="number" step="0.1" min="1" max="700" placeholder="Not set"><span class="suffix">kg</span></div></div>
 <div><label for="goalFat">Body fat goal</label><div class="field"><input id="goalFat" type="number" step="0.1" min="0.1" max="99.9" placeholder="Not set"><span class="suffix">%</span></div></div>
 <div><label for="goalWaist">Waist goal</label><div class="field"><input id="goalWaist" type="number" step="0.1" min="1" max="500" placeholder="Not set"><span class="suffix">cm</span></div></div>
-</div><div class="goal-actions"><button type="submit" class="primary">Save goals</button><span class="message" id="goalMessage" aria-live="polite"></span></div></form><p class="help composition-note">Goals are your own reference values, not medical recommendations.</p></section>
+<div><label for="goalDate">Target date (optional)</label><input id="goalDate" type="date"></div></div><div id="goalProgress" style="margin-bottom:12px"></div><div class="goal-actions"><button type="submit" class="primary">Save goals</button><span class="message" id="goalMessage" aria-live="polite"></span></div></form><p class="help composition-note">Goals are your own reference values, not medical recommendations.</p></section>
 <section class="card weekly-card"><div class="history-head"><div><h2>Weekly averages</h2><p class="subtitle">Monday–Sunday · average and change from the previous calendar week</p></div><div class="actions"><button type="button" class="secondary" id="exportWeekly">Export weekly CSV</button><button type="button" class="secondary" id="exportRolling">Export rolling CSV</button></div></div>
 <div class="table-wrap"><table><thead><tr><th>Week</th><th>Avg weight (kg)</th><th>Avg BMI</th><th>Avg body fat (%)</th><th>Avg waist (cm)</th><th>Avg fat mass (kg)</th><th>Avg fat-free mass (kg)</th><th>Avg waist/height</th><th>Days logged</th><th>Fat readings</th><th>Waist readings</th></tr></thead><tbody id="weeklyHistory"></tbody></table></div><p class="help weekly-note">The smaller number below each average is the difference from the immediately preceding calendar week. Missing readings are excluded. The current partial week is compared with all available readings from the previous week; — means no comparison is available.</p></section>
 <section class="card month-card"><div class="history-head"><div><h2>Monthly averages</h2><p class="subtitle">Calendar months · average of recorded measurements</p></div><div class="actions"><button type="button" class="secondary" id="exportMonthly">Export monthly CSV</button></div></div>
@@ -103,13 +103,13 @@ const validCalendarDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!
 const validDate=d=>validCalendarDate(d)&&d<=localDate();
 const metricKeys=['weight','bmi','fat','waist','fatMass','leanMass','ratio'];
 const goalFields={weight:{id:'goalWeight',min:1,max:700,unit:' kg'},fat:{id:'goalFat',min:.1,max:99.9,unit:'%'},waist:{id:'goalWaist',min:1,max:500,unit:' cm'}};
-const emptyGoals=()=>({weight:null,fat:null,waist:null});
-const validGoals=g=>g==null||(typeof g==='object'&&!Array.isArray(g)&&Object.entries(goalFields).every(([key,f])=>g[key]==null||validNum(g[key],f.min,f.max)));
+const emptyGoals=()=>({weight:null,fat:null,waist:null,targetDate:null});
+const validGoals=g=>g==null||(typeof g==='object'&&!Array.isArray(g)&&(g.targetDate==null||validCalendarDate(g.targetDate))&&Object.entries(goalFields).every(([key,f])=>g[key]==null||validNum(g[key],f.min,f.max)));
 const validState=s=>s&&s.version===1&&validGoals(s.goals)&&validNum(s.height,50,250)&&Array.isArray(s.entries)&&s.entries.every(e=>e&&validCalendarDate(e.date)&&validNum(e.weight,1,700)&&(e.fat===null||validNum(e.fat,.1,99.9))&&(e.waist==null||validNum(e.waist,1,500)))&&new Set(s.entries.map(e=>e.date)).size===s.entries.length;
 let state={version:1,height:180,goals:emptyGoals(),entries:[]}, editableDate=null, metric='weight', syncMeta=null;
 function warning(msg){$('storageWarning').hidden=false;$('storageWarning').textContent=msg;}
 try{const raw=localStorage.getItem(KEY);if(raw!==null){const parsed=JSON.parse(raw);if(!validState(parsed))throw Error('Invalid stored data');state=normalizeState(parsed);syncMeta=parsed.sync??null;}}catch(e){warning('Existing browser storage could not be read. Export any new entries as a backup.');}
-function normalizeState(s){return {version:1,height:s.height,goals:Object.fromEntries(Object.keys(goalFields).map(k=>[k,s.goals?.[k]??null])),entries:s.entries.map(({date,weight,fat,waist})=>({date,weight,fat,waist:waist??null}))};}
+function normalizeState(s){return {version:1,height:s.height,goals:{...Object.fromEntries(Object.keys(goalFields).map(k=>[k,s.goals?.[k]??null])),targetDate:s.goals?.targetDate??null},entries:s.entries.map(({date,weight,fat,waist})=>({date,weight,fat,waist:waist??null}))};}
 function persist(next,meta=syncMeta){syncMeta=meta;try{localStorage.setItem(KEY,JSON.stringify({...next,sync:meta}));$('storageWarning').hidden=true;}catch(e){warning('Browser storage is unavailable or full. Changes are held only while this page is open; export a backup now.');}state=next;render();window.weightSyncChanged?.();}
 function bmi(weight){return weight/((state.height/100)**2);}
 function getValue(e,m){
@@ -177,6 +177,26 @@ const config={weight:{label:'Weight (kg)',color:'#106b59',unit:' kg'},bmi:{label
 function format(v){return v===null||v===undefined?'—':v.toFixed(1);}
 function formatMetric(v,m){return v==null?'—':v.toFixed(m==='ratio'?3:1);}
 function message(el,msg,error=false){el.textContent=msg;el.classList.toggle('error',error);}
+function goalProgress(start,current,target){
+  if(start===target)return current===target?100:0;
+  return Math.max(0,Math.min(100,100*(current-start)/(target-start)));
+}
+function renderGoalProgress(){
+  const panel=$('goalProgress');panel.replaceChildren();
+  for(const [key,f] of Object.entries(goalFields)){
+    const target=state.goals[key];if(target==null)continue;
+    const readings=ordered().map(e=>getValue(e,key)).filter(v=>v!=null);
+    const row=document.createElement('div');row.style.margin='10px 0';
+    const label=document.createElement('div');
+    if(!readings.length){label.textContent=config[key].label+': add a measurement to track progress';row.append(label);panel.append(row);continue;}
+    const start=readings[0],current=readings.at(-1),pct=goalProgress(start,current,target);
+    label.textContent=config[key].label+': '+format(current)+' / '+format(target)+f.unit+' - '+Math.round(pct)+'% complete';
+    const bar=document.createElement('progress');bar.max=100;bar.value=pct;bar.style.width='100%';bar.setAttribute('aria-label',config[key].label+' goal progress');
+    const detail=document.createElement('div');detail.className='help';detail.textContent='Start: '+format(start)+f.unit+' | '+format(Math.abs(current-target))+f.unit+' from target';
+    row.append(label,bar,detail);panel.append(row);
+  }
+  if(state.goals.targetDate){const date=document.createElement('div');date.className='help';date.textContent='Target date: '+state.goals.targetDate;panel.append(date);}
+}
 function render(){
   const entries=ordered();
   const currentAverage=averageMetrics(lastSevenDays(entries));const currentWeek=weeklyAverages(entries).find(row=>row.date===weekStart(localDate()));
@@ -202,7 +222,7 @@ function render(){
     const del=document.createElement('button');del.className='small danger';del.type='button';del.textContent='Delete';del.style.marginLeft='6px';del.onclick=()=>{if(confirm('Delete the measurement for '+fmtDate(e.date)+'?')){if(editableDate===e.date)resetForm();persist({...state,entries:state.entries.filter(x=>x.date!==e.date)});message($('historyMessage'),'Measurement deleted.');}};
     td.append(edit,del);tr.append(td);$('history').append(tr);
   }
-  renderWeekly();renderMonthly();renderCalendar();$('height').value=state.height;for(const [key,f] of Object.entries(goalFields))$(f.id).value=state.goals[key]??'';updatePreview();draw();
+  renderGoalProgress();renderWeekly();renderMonthly();renderCalendar();$('height').value=state.height;for(const [key,f] of Object.entries(goalFields))$(f.id).value=state.goals[key]??'';$('goalDate').value=state.goals.targetDate??'';updatePreview();draw();
 }
 function updatePreview(){const w=$('entryWeight').valueAsNumber;$('bmiPreview').textContent=validNum(w,1,700)?format(bmi(w)):'—';}
 function resetForm(){editableDate=null;$('entryForm').reset();$('entryDate').value=localDate();$('entryDate').max=localDate();$('formTitle').textContent='Log measurement';$('saveButton').textContent='Save measurement';$('cancelEdit').hidden=true;updatePreview();message($('formMessage'),'');}
@@ -210,7 +230,7 @@ function editEntry(e){editableDate=e.date;$('entryDate').value=e.date;$('entryWe
 $('entryWeight').addEventListener('input',updatePreview);$('cancelEdit').onclick=resetForm;
 $('entryForm').addEventListener('submit',ev=>{ev.preventDefault();const date=$('entryDate').value,weight=$('entryWeight').valueAsNumber,fat=$('entryFat').value===''?null:$('entryFat').valueAsNumber,waist=$('entryWaist').value===''?null:$('entryWaist').valueAsNumber;if(!validDate(date)||!validNum(weight,1,700)||(fat!==null&&!validNum(fat,.1,99.9))||(waist!==null&&!validNum(waist,1,500))){message($('formMessage'),'Check the date and measurement values.',true);return;}const exists=state.entries.some(e=>e.date===date&&e.date!==editableDate);if(exists&&!confirm('A measurement already exists for this date. Replace it?'))return;persist({...state,entries:[...state.entries.filter(e=>e.date!==date&&e.date!==editableDate),{date,weight,fat,waist}]});resetForm();message($('formMessage'),'Measurement saved.');});
 $('heightForm').addEventListener('submit',ev=>{ev.preventDefault();const height=$('height').valueAsNumber;if(!validNum(height,50,250))return;persist({...state,height});message($('formMessage'),'Height saved. BMI recalculated.');});
-$('goalsForm').addEventListener('submit',ev=>{ev.preventDefault();const goals=emptyGoals();for(const [key,f] of Object.entries(goalFields)){const input=$(f.id);const v=input.value===''?null:input.valueAsNumber;if(v!==null&&!validNum(v,f.min,f.max)){message($('goalMessage'),'Check the goal values.',true);return;}goals[key]=v;}persist({...state,goals});message($('goalMessage'),'Goals saved.');});
+$('goalsForm').addEventListener('submit',ev=>{ev.preventDefault();const goals=emptyGoals();for(const [key,f] of Object.entries(goalFields)){const input=$(f.id);const v=input.value===''?null:input.valueAsNumber;if(v!==null&&!validNum(v,f.min,f.max)){message($('goalMessage'),'Check the goal values.',true);return;}goals[key]=v;}goals.targetDate=$('goalDate').value||null;if(goals.targetDate&&!validCalendarDate(goals.targetDate)){message($('goalMessage'),'Check the target date.',true);return;}persist({...state,goals});message($('goalMessage'),'Goals saved.');});
 document.querySelectorAll('[data-metric]').forEach(b=>b.onclick=()=>{metric=b.dataset.metric;document.querySelectorAll('[data-metric]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();});
 $('range').addEventListener('change',draw);$('aggregation').addEventListener('change',draw);
 let chartData=[],activePoint=-1,chartTop=0,chartBottom=0;

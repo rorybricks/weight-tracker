@@ -36,6 +36,10 @@ def validate_state(data):
         if value is not None and not number(value, lo, hi):
             raise ValueError("Invalid goal")
         clean_goals[key] = value
+    target = goals.get("targetDate")
+    if target is not None and (not isinstance(target, str) or dt.date.fromisoformat(target).isoformat() != target):
+        raise ValueError("Invalid target date")
+    clean_goals["targetDate"] = target
     dates = set()
     clean_entries = []
     for row in entries:
@@ -104,7 +108,10 @@ def create_app(test_config=None):
             CREATE TABLE IF NOT EXISTS login_limit (
               id INTEGER PRIMARY KEY CHECK(id=1), failures INTEGER NOT NULL, until REAL NOT NULL);
         """)
-        conn.execute("INSERT OR IGNORE INTO profile VALUES(1,?,0,180,NULL,NULL,NULL)", (secrets.token_hex(16),))
+        conn.execute("BEGIN IMMEDIATE")
+        if "goal_date" not in {row[1] for row in conn.execute("PRAGMA table_info(profile)")}:
+            conn.execute("ALTER TABLE profile ADD COLUMN goal_date TEXT")
+        conn.execute("INSERT OR IGNORE INTO profile(id,instance,revision,height,goal_weight,goal_fat,goal_waist) VALUES(1,?,0,180,NULL,NULL,NULL)", (secrets.token_hex(16),))
         conn.execute("INSERT OR IGNORE INTO login_limit VALUES(1,0,0)")
 
     def snapshot(conn):
@@ -112,7 +119,7 @@ def create_app(test_config=None):
         rows = [dict(row) for row in conn.execute("SELECT date,weight,fat,waist FROM measurement ORDER BY date")]
         return dict(instance=p["instance"], revision=p["revision"],
                     state=dict(version=1, height=p["height"],
-                               goals=dict(weight=p["goal_weight"], fat=p["goal_fat"], waist=p["goal_waist"]), entries=rows))
+                               goals=dict(weight=p["goal_weight"], fat=p["goal_fat"], waist=p["goal_waist"], targetDate=p["goal_date"]), entries=rows))
 
     def error(message, code):
         return jsonify(error=message), code
@@ -200,8 +207,8 @@ def create_app(test_config=None):
                 return jsonify(current), 409
             if incoming != current["state"]:
                 goals = incoming["goals"]
-                conn.execute("UPDATE profile SET revision=revision+1,height=?,goal_weight=?,goal_fat=?,goal_waist=? WHERE id=1",
-                             (incoming["height"], goals["weight"], goals["fat"], goals["waist"]))
+                conn.execute("UPDATE profile SET revision=revision+1,height=?,goal_weight=?,goal_fat=?,goal_waist=?,goal_date=? WHERE id=1",
+                             (incoming["height"], goals["weight"], goals["fat"], goals["waist"], goals["targetDate"]))
                 conn.execute("DELETE FROM measurement")
                 conn.executemany("INSERT INTO measurement(date,weight,fat,waist) VALUES(:date,:weight,:fat,:waist)", incoming["entries"])
             result = snapshot(conn)

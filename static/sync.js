@@ -1,8 +1,8 @@
 'use strict';
 // Export pure helpers for tests; runtime uses the existing local tracker state.
 const TrackerMerge = (() => {
-  const initial = () => ({version:1,height:180,goals:{weight:null,fat:null,waist:null},entries:[]});
-  const canonical = s => ({version:1,height:s.height,goals:{weight:s.goals?.weight??null,fat:s.goals?.fat??null,waist:s.goals?.waist??null},entries:s.entries.map(e=>({date:e.date,weight:e.weight,fat:e.fat??null,waist:e.waist??null})).sort((a,b)=>a.date.localeCompare(b.date))});
+  const initial = () => ({version:1,height:180,goals:{weight:null,fat:null,waist:null,targetDate:null},entries:[]});
+  const canonical = s => ({version:1,height:s.height,goals:{weight:s.goals?.weight??null,fat:s.goals?.fat??null,waist:s.goals?.waist??null,targetDate:s.goals?.targetDate??null},entries:s.entries.map(e=>({date:e.date,weight:e.weight,fat:e.fat??null,waist:e.waist??null})).sort((a,b)=>a.date.localeCompare(b.date))});
   const equal = (a,b) => JSON.stringify(a)===JSON.stringify(b);
   const same = (a,b) => equal(canonical(a),canonical(b));
   function merge(base, local, remote, choice=null) {
@@ -59,7 +59,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined')(() => {
     applying=true;
     try{
       // Do not wipe unsaved profile form fields during a background refresh.
-      const currentInputs=[['height',state.height],...Object.entries(goalFields).map(([k,f])=>[f.id,state.goals[k]??''])];
+      const currentInputs=[['height',state.height],['goalDate',state.goals.targetDate??''],...Object.entries(goalFields).map(([k,f])=>[f.id,state.goals[k]??''])];
       const drafts=preserveDrafts?currentInputs.filter(([id,v])=>String($(id).value)!==String(v)).map(([id])=>[id,$(id).value]):[];
       persist(next,meta);
       for(const [id,v] of drafts)$(id).value=v;

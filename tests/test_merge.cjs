@@ -16,7 +16,7 @@ assert.equal(out.conflicts.length,1);assert.deepEqual(out.state.entries,[e(a.dat
 out=M.merge(snapshot([a]),snapshot([]),snapshot([e(a.date,83),c]),'local');
 assert.deepEqual(out.state.entries,[c]);
 out=M.merge(snapshot(),snapshot([a],{weight:75}),snapshot([b],{waist:90},182));
-assert.deepEqual(out.state.goals,{weight:75,fat:null,waist:90});assert.equal(out.state.height,182);
+assert.deepEqual(out.state.goals,{weight:75,fat:null,waist:90,targetDate:null});assert.equal(out.state.height,182);
 out=M.merge(snapshot(),snapshot([a]),snapshot([a]));assert.equal(out.conflicts.length,0);
 assert(M.same(snapshot([b,a]),snapshot([a,b])));
 // In-flight save rebased onto a just-acknowledged remote snapshot.

@@ -26,7 +26,7 @@ def inspect_and_reset(path, reset=False):
         conn.row_factory = sqlite3.Row
         if [tuple(row) for row in conn.execute("PRAGMA integrity_check")] != [("ok",)]:
             raise ValueError("Database integrity check failed")
-        profile = conn.execute("SELECT id,instance,revision,height,goal_weight,goal_fat,goal_waist FROM profile").fetchall()
+        profile = conn.execute("SELECT * FROM profile").fetchall()
         if len(profile) != 1 or profile[0]["id"] != 1:
             raise ValueError("Backup must contain exactly one tracker profile")
         p = profile[0]
@@ -34,7 +34,7 @@ def inspect_and_reset(path, reset=False):
             raise ValueError("Invalid synchronization metadata")
         entries = [dict(row) for row in conn.execute("SELECT date,weight,fat,waist FROM measurement ORDER BY date")]
         validate_state(dict(version=1, height=p["height"],
-                            goals=dict(weight=p["goal_weight"], fat=p["goal_fat"], waist=p["goal_waist"]), entries=entries))
+                            goals=dict(weight=p["goal_weight"], fat=p["goal_fat"], waist=p["goal_waist"], targetDate=p["goal_date"] if "goal_date" in p.keys() else None), entries=entries))
         # Verify the remaining required tables/columns before touching the live DB.
         conn.execute("SELECT request_id,digest,revision FROM sync_receipt LIMIT 1")
         conn.execute("SELECT id,failures,until FROM login_limit LIMIT 1")

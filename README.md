@@ -348,3 +348,6 @@ SQLite daily backup integrity, WAL consistency, retention, locking, offline
 restore, corruption recovery and synchronization reset.
 The browser behavior tests use simulated browser/network APIs. Test on your
 real phone/desktop over HTTPS after deployment.
+
+### Goal progress update
+Set optional weight, body fat and waist goals and a shared target date in Personal goals. Progress uses the first available reading for each metric as its baseline; changing or deleting that reading changes the baseline. Goal settings use the existing offline synchronization and backup mechanisms. The database adds a nullable goal_date column automatically at startup. Back up your database before upgrading and refresh all clients to the new PWA version before editing goals.
