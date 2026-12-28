@@ -223,6 +223,7 @@ def create_app(test_config=None):
 
     @app.get("/")
     @app.get("/index.html")
+    @app.get("/nl.html")
     def index():
         return send_from_directory(static, "index.html", max_age=0)
 
@@ -232,6 +233,7 @@ def create_app(test_config=None):
 
     @app.get("/sw.js")
     @app.get("/sync.js")
+    @app.get("/i18n.js")
     def scripts():
         return send_from_directory(static, request.path[1:], mimetype="application/javascript", max_age=0)
 

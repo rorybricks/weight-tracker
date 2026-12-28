@@ -2,12 +2,13 @@
 
 const SCOPE = self.registration.scope;
 const PREFIX = 'weight-tracker-pwa:' + SCOPE + ':';
-const CACHE = PREFIX + 'v5';
+const CACHE = PREFIX + 'v7';
 const url = path => new URL(path, SCOPE).href;
 const PAGE = url('index.html');
 const ROOT = url('./');
 const ASSETS = [
   PAGE,
+  url('i18n.js'),
   url('manifest.webmanifest'),
   url('sync.js'),
   url('icons/icon-192.png'),
@@ -56,7 +57,7 @@ self.addEventListener('fetch', event => {
   const target = new URL(request.url);
   // Ignore query/fragment only for app entry points; do not intercept unrelated URLs.
   const path = target.origin + target.pathname;
-  if (path === ROOT || path === PAGE) {
+  if (path === ROOT || path === PAGE || path === url('nl.html')) {
     event.respondWith(networkFirst(request, PAGE));
   } else if (STATIC.has(target.href)) {
     event.respondWith(networkFirst(request, target.href));

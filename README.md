@@ -351,3 +351,7 @@ real phone/desktop over HTTPS after deployment.
 
 ### Goal progress update
 Set optional weight, body fat and waist goals and a shared target date in Personal goals. Progress uses the first available reading for each metric as its baseline; changing or deleting that reading changes the baseline. Goal settings use the existing offline synchronization and backup mechanisms. The database adds a nullable goal_date column automatically at startup. Back up your database before upgrading and refresh all clients to the new PWA version before editing goals.
+
+## Language / Taal
+
+Choose English or Nederlands in the header. Both languages use the same local storage, SQLite database and synchronization API. The preference is stored on the current device. One shared page, synchronization script and translation dictionary are cached for offline use. Switching language reloads the shared page. CSV/JSON formats remain unchanged for compatibility. The legacy `/nl.html` URL still opens the shared page in Dutch. Add translations in `static/i18n.js`.
