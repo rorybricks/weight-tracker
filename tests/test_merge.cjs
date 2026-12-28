@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict');
+const M=require('../static/sync.js');
+const snapshot=(entries=[],goals={},height=180)=>({...M.initial(),height,goals:{...M.initial().goals,...goals},entries});
+const e=(date,weight,fat=null,waist=null)=>({date,weight,fat,waist});
+const a=e('2026-12-26',81),b=e('2026-12-27',80),c=e('2026-12-28',79);
+let out=M.merge(snapshot(),snapshot([a]),snapshot([b]));
+assert.deepEqual(out.state.entries,[a,b]);assert.equal(out.conflicts.length,0);
+out=M.merge(snapshot([a]),snapshot([]),snapshot([a,b]));
+assert.deepEqual(out.state.entries,[b]);assert.equal(out.conflicts.length,0);
+out=M.merge(snapshot([a]),snapshot([a,b]),snapshot([]));
+assert.deepEqual(out.state.entries,[b]);assert.equal(out.conflicts.length,0);
+out=M.merge(snapshot([a]),snapshot([e(a.date,82),b]),snapshot([e(a.date,83),c]));
+assert.equal(out.conflicts.length,1);assert.deepEqual(out.state.entries,[e(a.date,82),b,c]);
+out=M.merge(snapshot([a]),snapshot([]),snapshot([e(a.date,83),c]),'remote');
+assert.equal(out.conflicts.length,1);assert.deepEqual(out.state.entries,[e(a.date,83),c]);
+out=M.merge(snapshot([a]),snapshot([]),snapshot([e(a.date,83),c]),'local');
+assert.deepEqual(out.state.entries,[c]);
+out=M.merge(snapshot(),snapshot([a],{weight:75}),snapshot([b],{waist:90},182));
+assert.deepEqual(out.state.goals,{weight:75,fat:null,waist:90});assert.equal(out.state.height,182);
+out=M.merge(snapshot(),snapshot([a]),snapshot([a]));assert.equal(out.conflicts.length,0);
+assert(M.same(snapshot([b,a]),snapshot([a,b])));
+// In-flight save rebased onto a just-acknowledged remote snapshot.
+out=M.merge(snapshot([a]),snapshot([a,c]),snapshot([a,b]),'local');
+assert.deepEqual(out.state.entries,[a,b,c]);
+console.log('PASS: first sync, union, deletion, edit/delete conflict, conflict choices, goals and in-flight edit.');

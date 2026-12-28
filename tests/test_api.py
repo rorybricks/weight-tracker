@@ -1,0 +1,116 @@
+import copy
+import tempfile
+import unittest
+import secrets
+from pathlib import Path
+
+from app import create_app
+
+HEADERS = {"X-Tracker-Request": "1"}
+PASSWORD = "a-long-test-password"
+SECRET = "test-secret-value-not-for-production-123456"
+
+class APITest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.config = dict(TESTING=True, SECRET_KEY=SECRET, TRACKER_PASSWORD=PASSWORD,
+                           DB_PATH=str(Path(self.temp.name) / "tracker.sqlite3"), SESSION_COOKIE_SECURE=False)
+        self.app = create_app(self.config)
+        self.a, self.b = self.app.test_client(), self.app.test_client()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def login(self, client):
+        r = client.post("/api/login", json={"password": PASSWORD}, headers=HEADERS)
+        self.assertEqual(r.status_code, 200)
+
+    def sync(self, client):
+        r = client.get("/api/sync")
+        self.assertEqual(r.status_code, 200)
+        return r.json
+
+    def write(self, client, snapshot):
+        return client.put("/api/sync", json={**snapshot,"request_id":snapshot.get("request_id",secrets.token_hex(16))}, headers=HEADERS)
+
+    def test_auth_and_shell(self):
+        self.assertEqual(self.a.get("/api/sync").status_code, 401)
+        self.assertEqual(self.a.post("/api/login", json={"password": PASSWORD}).status_code, 403)
+        self.assertEqual(self.a.post("/api/login", json={"password": PASSWORD}, headers={**HEADERS, "Sec-Fetch-Site":"cross-site"}).status_code, 403)
+        self.assertEqual(self.a.post("/api/login", json={"password":"wrong"}, headers=HEADERS).status_code, 401)
+        self.login(self.a)
+        self.assertEqual(self.a.get("/api/sync").headers["Cache-Control"], "no-store")
+        self.assertEqual(self.a.post("/api/logout", json={}, headers=HEADERS).status_code, 200)
+        self.assertEqual(self.a.get("/api/sync").status_code, 401)
+        for path in ["/", "/index.html", "/sw.js", "/sync.js", "/manifest.webmanifest", "/icons/icon-192.png", "/health"]:
+            r = self.a.get(path)
+            self.assertEqual(r.status_code, 200, path)
+            r.close()
+
+    def test_sync_concurrency_delete_and_restart(self):
+        self.login(self.a)
+        self.login(self.b)
+        a = self.sync(self.a)
+        b = self.sync(self.b)
+        a["state"]["entries"] = [{"date":"2026-12-27","weight":81.2,"fat":23.9,"waist":99}]
+        a["state"]["goals"]["weight"] = 75
+        result = self.write(self.a,a)
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(result.json["revision"],1)
+        b["state"]["entries"] = [{"date":"2026-12-28","weight":81,"fat":None,"waist":None}]
+        self.assertEqual(self.write(self.b,b).status_code,409)
+        b = self.sync(self.b)
+        self.assertEqual(b["state"]["entries"][0]["weight"],81.2)
+        b["state"]["entries"].append({"date":"2026-12-28","weight":81,"fat":None,"waist":None})
+        self.assertEqual(self.write(self.b,b).status_code,200)
+        current = self.sync(self.a)
+        self.assertEqual(len(current["state"]["entries"]),2)
+        self.assertEqual(self.write(self.a,current).json["revision"],2)
+        current["state"]["entries"].pop(0)
+        self.assertEqual(self.write(self.a,current).json["revision"],3)
+        new_client = create_app(self.config).test_client()
+        self.login(new_client)
+        restored = self.sync(new_client)
+        self.assertEqual(len(restored["state"]["entries"]),1)
+        self.assertEqual(restored["revision"],3)
+        self.assertEqual(restored["state"]["goals"]["weight"],75)
+        self.assertEqual(restored["instance"],a["instance"])
+
+    def test_idempotent_ack_after_another_device_writes(self):
+        self.login(self.a); self.login(self.b)
+        a = self.sync(self.a)
+        a["state"]["entries"] = [{"date":"2026-12-27","weight":81,"fat":None,"waist":None}]
+        a["request_id"] = secrets.token_hex(16)
+        first = self.write(self.a,a)
+        self.assertEqual(first.status_code,200)
+        b = self.sync(self.b)
+        b["state"]["entries"].append({"date":"2026-12-28","weight":80,"fat":None,"waist":None})
+        self.assertEqual(self.write(self.b,b).status_code,200)
+        replay = self.write(self.a,a)
+        self.assertEqual(replay.json,first.json)
+        self.assertEqual(self.sync(self.a)["revision"],2)
+        a["state"]["entries"][0]["weight"]=82
+        self.assertEqual(self.write(self.a,a).status_code,400)
+
+    def test_validation(self):
+        self.login(self.a)
+        current = self.sync(self.a)
+        for invalid in [
+            {"date":"2026-02-31","weight":80},
+            {"date":"2026-12-28","weight":True},
+            {"date":"2026-12-28","weight":80,"fat":100},
+            {"date":"2026-12-28","weight":80,"waist":-1},
+        ]:
+            p = copy.deepcopy(current); p["state"]["entries"]=[invalid]
+            self.assertEqual(self.write(self.a,p).status_code,400)
+        p = copy.deepcopy(current); p["instance"]="wrong"
+        self.assertEqual(self.write(self.a,p).status_code,409)
+        self.assertEqual(self.sync(self.a),current)
+
+    def test_rate_limit(self):
+        for _ in range(5):
+            self.assertEqual(self.a.post("/api/login",json={"password":"bad"},headers=HEADERS).status_code,401)
+        self.assertEqual(self.a.post("/api/login",json={"password":PASSWORD},headers=HEADERS).status_code,429)
+
+if __name__ == "__main__":
+    unittest.main()

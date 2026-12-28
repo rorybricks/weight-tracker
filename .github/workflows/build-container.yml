@@ -36,6 +36,41 @@ jobs:
             -t "${IMAGE}:latest" \
             -t "${IMAGE}:sha-${GITHUB_SHA}" .
 
+      - name: Run synchronization tests
+        run: |
+          node tests/test_merge.cjs
+          node tests/test_client.cjs
+          node tests/test_sw.cjs
+          node tests/test_tracker.cjs
+          docker run --rm -v "$PWD/tests:/tests:ro" --entrypoint python \
+            "${IMAGE}:sha-${GITHUB_SHA}" -m unittest discover -s /tests -v
+
+      - name: Smoke test
+        run: |
+          docker run -d --name weight-tracker-test \
+            -e TRACKER_PASSWORD=only-a-ci-test-password \
+            -e TRACKER_SECRET=ci-test-secret-not-for-production-123456 \
+            -e TRACKER_INSECURE_HTTP=1 \
+            -p 127.0.0.1:8080:8080 "${IMAGE}:sha-${GITHUB_SHA}"
+          trap 'docker logs weight-tracker-test; docker rm -f weight-tracker-test' EXIT
+          curl --fail --silent --show-error --retry 10 --retry-connrefused \
+            --retry-delay 1 --max-time 5 http://127.0.0.1:8080/ \
+            -o /tmp/weight-tracker-test.html
+          grep -q "Weight &amp; Body Tracker" /tmp/weight-tracker-test.html
+          curl --fail --silent --show-error http://127.0.0.1:8080/health
+          curl --fail --silent --show-error -c /tmp/tracker-cookie \
+            -H 'X-Tracker-Request: 1' -H 'Content-Type: application/json' \
+            -d '{"password":"only-a-ci-test-password"}' http://127.0.0.1:8080/api/login
+          curl --fail --silent --show-error -b /tmp/tracker-cookie http://127.0.0.1:8080/api/sync
+          # Wait for the first scheduled snapshot; verify it is standalone and readable.
+          for attempt in $(seq 1 10); do
+            if docker exec weight-tracker-test python -c 'from pathlib import Path; import sqlite3; p=list(Path("/backups").glob("tracker-????-??-??.sqlite3")); assert len(p)==1; c=sqlite3.connect(p[0].as_uri()+"?mode=ro",uri=True); assert c.execute("PRAGMA integrity_check").fetchall()==[("ok",)]; c.execute("SELECT revision FROM profile WHERE id=1").fetchone()'; then
+              break
+            fi
+            if [ "$attempt" -eq 10 ]; then exit 1; fi
+            sleep 1
+          done
+
       - name: Log in to GitHub Container Registry
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -45,5 +80,5 @@ jobs:
 
       - name: Publish image
         run: |
-          docker push --platform linux/amd64 "${IMAGE}:sha-${GITHUB_SHA}"
-          docker push --platform linux/amd64 "${IMAGE}:latest"
+          docker push "${IMAGE}:sha-${GITHUB_SHA}"
+          docker push "${IMAGE}:latest"

@@ -1,15 +1,15 @@
-FROM docker.io/library/alpine:3.23
-
-RUN apk add --no-cache busybox-extras
-
-COPY weight-tracker.html /www/index.html
-COPY manifest.webmanifest sw.js /www/
-COPY icons/ /www/icons/
-COPY httpd.conf /etc/weight-tracker-httpd.conf
-
-RUN chmod -R a+rX /www && chmod 0444 /etc/weight-tracker-httpd.conf
-
-USER 65534:65534
+FROM docker.io/library/python:3.13-alpine
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY requirements.txt .
+RUN apk add --no-cache tzdata \
+    && pip install --no-cache-dir -r requirements.txt \
+    && addgroup -S -g 10001 tracker \
+    && adduser -S -D -H -u 10001 -G tracker tracker \
+    && mkdir -p /data /backups && chown 10001:10001 /data /backups && chmod 0700 /backups
+COPY app.py backup.py restore.py maintenance.py gunicorn.conf.py .
+COPY static/ ./static/
+USER 10001:10001
 EXPOSE 8080
-
-CMD ["/bin/busybox-extras", "httpd", "-f", "-p", "8080", "-h", "/www", "-c", "/etc/weight-tracker-httpd.conf"]
+VOLUME ["/data", "/backups"]
+CMD ["gunicorn", "--config", "/app/gunicorn.conf.py", "--bind", "0.0.0.0:8080", "--workers", "2", "--threads", "2", "app:create_app()"]

@@ -1,8 +1,10 @@
 *
 !Containerfile
-!weight-tracker.html
-!manifest.webmanifest
-!sw.js
-!httpd.conf
-!icons/
-!icons/*.png
+!requirements.txt
+!app.py
+!backup.py
+!restore.py
+!maintenance.py
+!gunicorn.conf.py
+!static/
+!static/**
