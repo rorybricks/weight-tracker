@@ -1,0 +1,8 @@
+*
+!Containerfile
+!weight-tracker.html
+!manifest.webmanifest
+!sw.js
+!httpd.conf
+!icons/
+!icons/*.png
