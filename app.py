@@ -30,16 +30,46 @@ def validate_state(data):
     if not number(height, 50, 250) or not isinstance(goals, dict) or not isinstance(entries, list) or len(entries) > 20000:
         raise ValueError("Invalid profile or entries")
     bounds = {"weight": (1, 700), "fat": (.1, 99.9), "waist": (1, 500)}
-    clean_goals = {}
-    for key, (lo, hi) in bounds.items():
-        value = goals.get(key)
-        if value is not None and not number(value, lo, hi):
+    def clean_targets(raw):
+        if not isinstance(raw, dict):
             raise ValueError("Invalid goal")
-        clean_goals[key] = value
-    target = goals.get("targetDate")
-    if target is not None and (not isinstance(target, str) or dt.date.fromisoformat(target).isoformat() != target):
-        raise ValueError("Invalid target date")
-    clean_goals["targetDate"] = target
+        result = {}
+        for key, (lo, hi) in bounds.items():
+            value = raw.get(key)
+            if value is not None and not number(value, lo, hi):
+                raise ValueError("Invalid goal")
+            result[key] = value
+        target = raw.get("targetDate")
+        if target is not None and (not isinstance(target, str) or dt.date.fromisoformat(target).isoformat() != target):
+            raise ValueError("Invalid target date")
+        result["targetDate"] = target
+        return result
+
+    clean_goals = clean_targets(goals)
+    history = data.get("goalHistory", [])
+    active = data.get("goalPlanId")
+    if not isinstance(history, list) or len(history) > 1000:
+        raise ValueError("Invalid goal history")
+    clean_history = []
+    ids = set()
+    for plan in history:
+        if not isinstance(plan, dict):
+            raise ValueError("Invalid goal plan")
+        pid, start, baseline = plan.get("id"), plan.get("startDate"), plan.get("baseline")
+        if not isinstance(pid, str) or not re.fullmatch(r"[a-f0-9]{32}", pid) or pid in ids:
+            raise ValueError("Invalid goal ID")
+        if not isinstance(start, str) or dt.date.fromisoformat(start).isoformat() != start or not isinstance(baseline, dict):
+            raise ValueError("Invalid goal start")
+        ids.add(pid)
+        clean_baseline = {}
+        for key, (lo, hi) in bounds.items():
+            v = baseline.get(key)
+            if v is not None and not number(v, lo, hi):
+                raise ValueError("Invalid baseline")
+            clean_baseline[key] = v
+        clean_history.append(dict(id=pid, startDate=start, goals=clean_targets(plan.get("goals")), baseline=clean_baseline))
+    if active is not None and not any(p["id"] == active and p["goals"] == clean_goals for p in clean_history):
+        raise ValueError("Invalid active plan")
     dates = set()
     clean_entries = []
     for row in entries:
@@ -57,7 +87,7 @@ def validate_state(data):
             else:
                 raise ValueError("Invalid measurement")
         clean_entries.append(clean)
-    return dict(version=1, height=height, goals=clean_goals,
+    return dict(version=1, height=height, goals=clean_goals, goalPlanId=active, goalHistory=sorted(clean_history, key=lambda p:p["id"]),
                 entries=sorted(clean_entries, key=lambda row: row["date"]))
 
 
@@ -111,6 +141,10 @@ def create_app(test_config=None):
         conn.execute("BEGIN IMMEDIATE")
         if "goal_date" not in {row[1] for row in conn.execute("PRAGMA table_info(profile)")}:
             conn.execute("ALTER TABLE profile ADD COLUMN goal_date TEXT")
+        if "goal_history" not in {row[1] for row in conn.execute("PRAGMA table_info(profile)")}:
+            conn.execute("ALTER TABLE profile ADD COLUMN goal_history TEXT NOT NULL DEFAULT '[]'")
+        if "goal_plan_id" not in {row[1] for row in conn.execute("PRAGMA table_info(profile)")}:
+            conn.execute("ALTER TABLE profile ADD COLUMN goal_plan_id TEXT")
         conn.execute("INSERT OR IGNORE INTO profile(id,instance,revision,height,goal_weight,goal_fat,goal_waist) VALUES(1,?,0,180,NULL,NULL,NULL)", (secrets.token_hex(16),))
         conn.execute("INSERT OR IGNORE INTO login_limit VALUES(1,0,0)")
 
@@ -119,7 +153,7 @@ def create_app(test_config=None):
         rows = [dict(row) for row in conn.execute("SELECT date,weight,fat,waist FROM measurement ORDER BY date")]
         return dict(instance=p["instance"], revision=p["revision"],
                     state=dict(version=1, height=p["height"],
-                               goals=dict(weight=p["goal_weight"], fat=p["goal_fat"], waist=p["goal_waist"], targetDate=p["goal_date"]), entries=rows))
+                               goals=dict(weight=p["goal_weight"], fat=p["goal_fat"], waist=p["goal_waist"], targetDate=p["goal_date"]), goalPlanId=p["goal_plan_id"], goalHistory=json.loads(p["goal_history"]), entries=rows))
 
     def error(message, code):
         return jsonify(error=message), code
@@ -200,15 +234,21 @@ def create_app(test_config=None):
             current = snapshot(conn)
             receipt = conn.execute("SELECT digest,revision FROM sync_receipt WHERE request_id=?", (request_id,)).fetchone()
             if payload["instance"] == current["instance"] and receipt:
-                if not hmac.compare_digest(receipt["digest"], digest):
+                # Previously acknowledged writes may use the old snapshot digest.
+                legacy = {k:v for k,v in incoming.items() if k not in ("goalPlanId","goalHistory")}
+                old_digest = hashlib.sha256(json.dumps([payload["instance"], payload["revision"], legacy], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+                legacy_retry = "goalHistory" not in payload["state"] and hmac.compare_digest(receipt["digest"], old_digest)
+                if not hmac.compare_digest(receipt["digest"], digest) and not legacy_retry:
                     return error("Request ID reused with different data", 400)
                 return jsonify(instance=current["instance"], revision=receipt["revision"], state=incoming)
             if payload["instance"] != current["instance"] or payload["revision"] != current["revision"]:
                 return jsonify(current), 409
+            if "goalHistory" not in payload["state"] and (current["state"]["goalHistory"] or current["state"]["goalPlanId"] is not None):
+                return error("Refresh the application before synchronizing goal history", 426)
             if incoming != current["state"]:
                 goals = incoming["goals"]
-                conn.execute("UPDATE profile SET revision=revision+1,height=?,goal_weight=?,goal_fat=?,goal_waist=?,goal_date=? WHERE id=1",
-                             (incoming["height"], goals["weight"], goals["fat"], goals["waist"], goals["targetDate"]))
+                conn.execute("UPDATE profile SET revision=revision+1,height=?,goal_weight=?,goal_fat=?,goal_waist=?,goal_date=?,goal_plan_id=?,goal_history=? WHERE id=1",
+                             (incoming["height"], goals["weight"], goals["fat"], goals["waist"], goals["targetDate"], incoming["goalPlanId"], json.dumps(incoming["goalHistory"], separators=(",", ":"))))
                 conn.execute("DELETE FROM measurement")
                 conn.executemany("INSERT INTO measurement(date,weight,fat,waist) VALUES(:date,:weight,:fat,:waist)", incoming["entries"])
             result = snapshot(conn)
@@ -234,6 +274,7 @@ def create_app(test_config=None):
     @app.get("/sw.js")
     @app.get("/sync.js")
     @app.get("/i18n.js")
+    @app.get("/goals.js")
     def scripts():
         return send_from_directory(static, request.path[1:], mimetype="application/javascript", max_age=0)
 

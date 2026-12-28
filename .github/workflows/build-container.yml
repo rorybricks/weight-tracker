@@ -38,6 +38,8 @@ jobs:
 
       - name: Run synchronization tests
         run: |
+          node tests/test_goals.cjs
+          node tests/test_goal_i18n.cjs
           node tests/test_merge.cjs
           node tests/test_client.cjs
           node tests/test_sw.cjs
@@ -46,7 +48,7 @@ jobs:
             "${IMAGE}:sha-${GITHUB_SHA}" -m unittest discover -s /tests -v
 
       - name: Smoke test
-        if: ${{ false }}
+        if: ${{ False }}
         run: |
           docker run -d --name weight-tracker-test \
             -e TRACKER_PASSWORD=only-a-ci-test-password \

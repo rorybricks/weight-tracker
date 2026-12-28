@@ -33,6 +33,7 @@ function device(saved=null,online=true){
       }else json=server;
       return {status,json:async()=>clone(json)};
     }});
+  ctx.GoalAnalytics=require('../static/goals.js');
   vm.runInContext(script,ctx);
   return {ctx,events,get,storage,save(entries){ctx.persist({...ctx.state,entries},ctx.syncMeta);},sync(){get('syncNow').onclick();},offline(){ctx.navigator.onLine=false;events.offline();},online(){ctx.navigator.onLine=true;events.online();}};
 }
@@ -63,12 +64,28 @@ const e=(date,weight)=>({date,weight,fat:null,waist:null});
   assert.equal(restarted.ctx.syncMeta.pending,undefined);
   assert.equal(restarted.ctx.state.entries.length,2);
   restarted.sync();await settle();assert.equal(server.state.entries.length,2);
+  // An offline goal change survives reload and merges with another device's measurement.
+  restarted.offline();
+  const G=require('../static/goals.js');
+  const goalState=G.save(restarted.ctx.state,{weight:76,targetDate:'2027-03-31'},'2026-12-28',()=> 'a'.repeat(32));
+  restarted.ctx.persist(goalState,restarted.ctx.syncMeta);
+  const goalReload=device(restarted.storage.value,false);
+  b.sync();await settle();
+  b.save([...b.ctx.state.entries,e('2026-12-29',79)]);b.sync();await settle();
+  goalReload.online();await settle();
+  assert.equal(server.state.goalHistory.length,1);assert.equal(server.state.goalPlanId,'a'.repeat(32));
+  assert.equal(server.state.entries.length,3);
+  assert.equal(server.state.goalHistory[0].baseline.weight,80);
+  b.sync();await settle();
+  assert.equal(b.ctx.state.goalHistory.length,1);
+  restarted.online();restarted.sync();await settle();
+  assert.equal(restarted.ctx.state.goalHistory.length,1);
   // A restore changes the database identity and must not silently upload old history.
   server={instance:'restored-instance',revision:0,state:{...M.initial(),entries:[e('2026-12-26',81)]}};
   receipts.clear();
-  restarted.sync();await settle();
+  restarted.online();restarted.sync();await settle();
   assert.equal(restarted.get('syncReset').hidden,false);
-  assert.equal(restarted.ctx.state.entries.length,2);
+  assert.equal(restarted.ctx.state.entries.length,3);
   assert.equal(server.state.entries.length,1);
   await restarted.get('syncUseServer').onclick();await settle();
   assert.equal(restarted.get('syncReset').hidden,true);

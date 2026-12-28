@@ -1,8 +1,9 @@
 'use strict';
 // Export pure helpers for tests; runtime uses the existing local tracker state.
 const TrackerMerge = (() => {
-  const initial = () => ({version:1,height:180,goals:{weight:null,fat:null,waist:null,targetDate:null},entries:[]});
-  const canonical = s => ({version:1,height:s.height,goals:{weight:s.goals?.weight??null,fat:s.goals?.fat??null,waist:s.goals?.waist??null,targetDate:s.goals?.targetDate??null},entries:s.entries.map(e=>({date:e.date,weight:e.weight,fat:e.fat??null,waist:e.waist??null})).sort((a,b)=>a.date.localeCompare(b.date))});
+  const G=typeof GoalAnalytics!=='undefined'?GoalAnalytics:require('./goals.js');
+  const initial = () => ({version:1,height:180,goals:{weight:null,fat:null,waist:null,targetDate:null},goalPlanId:null,goalHistory:[],entries:[]});
+  const canonical = s => ({version:1,height:s.height,goals:{weight:s.goals?.weight??null,fat:s.goals?.fat??null,waist:s.goals?.waist??null,targetDate:s.goals?.targetDate??null},...G.canonical(s),entries:s.entries.map(e=>({date:e.date,weight:e.weight,fat:e.fat??null,waist:e.waist??null})).sort((a,b)=>a.date.localeCompare(b.date))});
   const equal = (a,b) => JSON.stringify(a)===JSON.stringify(b);
   const same = (a,b) => equal(canonical(a),canonical(b));
   function merge(base, local, remote, choice=null) {
@@ -17,7 +18,25 @@ const TrackerMerge = (() => {
     }
     const result=initial();
     result.height=value('Height',base.height,local.height,remote.height);
-    for(const k of Object.keys(result.goals))result.goals[k]=value(k+' goal',base.goals[k],local.goals[k],remote.goals[k]);
+    if([base,local,remote].some(s=>s.goalPlanId!==null)){
+      const active=s=>({id:s.goalPlanId,goals:s.goals});
+      const selected=value('Active goal plan',active(base),active(local),active(remote));
+      result.goals=selected.goals;result.goalPlanId=selected.id;
+    }else{
+      for(const k of Object.keys(result.goals))result.goals[k]=value(k+' goal',base.goals[k],local.goals[k],remote.goals[k]);
+    }
+    // Merge history by ID, including explicit deletion when importing a backup.
+    const histories=[base,local,remote].map(s=>new Map(s.goalHistory.map(p=>[p.id,p])));
+    for(const id of [...new Set(histories.flatMap(m=>[...m.keys()]))].sort()){
+      const record=value('Goal history '+id,...histories.map(m=>m.get(id)??null));
+      if(record)result.goalHistory.push(record);
+    }
+    // Never leave an active reference dangling after a concurrent import.
+    if(result.goalPlanId&&!result.goalHistory.some(p=>p.id===result.goalPlanId&&G.sameTargets(p.goals,result.goals))){
+      const record=[local,remote,base].flatMap(s=>s.goalHistory).find(p=>p.id===result.goalPlanId&&G.sameTargets(p.goals,result.goals));
+      if(record){result.goalHistory=result.goalHistory.filter(p=>p.id!==record.id);result.goalHistory.push(record);}
+    }
+    result.goalHistory.sort((a,b)=>a.id.localeCompare(b.id));
     const maps=[base,local,remote].map(s=>new Map(s.entries.map(e=>[e.date,e])));
     const dates=[...new Set(maps.flatMap(m=>[...m.keys()]))].sort();
     for(const d of dates){
@@ -87,7 +106,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined')(() => {
   }
   function validRemote(r){return r&&typeof r.instance==='string'&&Number.isSafeInteger(r.revision)&&r.revision>=0&&validState(r.state);}
   function showConflict(items,remote,local){
-    const desc=v=>v===null?t("Not set / deleted"):typeof v==='object'?v.weight+' kg'+(v.fat===null?'':', '+v.fat+t("% fat"))+(v.waist===null?'':', '+v.waist+t(" cm waist")):String(v);
+    const desc=v=>v?.goals?[t('weight goal')+': '+(v.goals.weight??'—'),t('fat goal')+': '+(v.goals.fat??'—'),t('waist goal')+': '+(v.goals.waist??'—'),t('targetDate goal')+': '+(v.goals.targetDate??'—')].join(' · '):v===null?t("Not set / deleted"):typeof v==='object'?v.weight+' kg'+(v.fat===null?'':', '+v.fat+t("% fat"))+(v.waist===null?'':', '+v.waist+t(" cm waist")):String(v);
     conflict={remote,local,items};choice=null;
     $('syncConflictList').replaceChildren();
     for(const item of items){
@@ -110,6 +129,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined')(() => {
   async function sendPending(){
     const pending=syncMeta.pending;
     const write=await api('sync','PUT',pending.request);
+    if(write.code===426){apply(state,{...syncMeta,pending:null});schedule(300);return;}
     if(write.code===409){
       apply(state,{...syncMeta,pending:null});
       if(validRemote(write.json)&&syncMeta&&(syncMeta.instance!==write.json.instance||syncMeta.revision>write.json.revision)){

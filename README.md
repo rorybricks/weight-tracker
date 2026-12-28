@@ -355,3 +355,73 @@ Set optional weight, body fat and waist goals and a shared target date in Person
 ## Language / Taal
 
 Choose English or Nederlands in the header. Both languages use the same local storage, SQLite database and synchronization API. The preference is stored on the current device. One shared page, synchronization script and translation dictionary are cached for offline use. Switching language reloads the shared page. CSV/JSON formats remain unchanged for compatibility. The legacy `/nl.html` URL still opens the shared page in Dutch. Add translations in `static/i18n.js`.
+
+## v1.1 — Advanced goals
+
+The Personal goals section now contains a separate chart and descriptive forecast
+for each configured metric (weight, body fat and waist).
+
+- Saving a changed target creates a new plan, dated today, with the latest
+  available value for each metric as its baseline. Unchanged saves do not create
+  duplicates. If there is no baseline measurement, the first available reading
+  on or after the plan start is used. Existing legacy goals use the first
+  historical measurement until edited; the original goal is retained in history
+  when replaced.
+- Progress is based on the trailing seven calendar days of available readings
+  since the plan start. The 25%, 50%, 75%, and 100% markers show current progress,
+  not permanent awards; they can move backward as readings change.
+- The brown planned line interpolates from the recorded baseline to the optional
+  target date. It is a visual reference, not a recommended pace. Without a
+  valid future-relative-to-start target date only the horizontal target is shown.
+  The planned comparison is made on the date of the most recent reading.
+- Forecasts use a least-squares slope of daily measurements from the last 28
+  calendar days and project from the latest 7-day average. Estimates require at
+  least four readings spanning at least 14 days, a reading within the last seven
+  days, and a trend toward the target. No date is displayed for flat, contrary,
+  insufficient or stale data, or projections beyond 365 days. Forecast dates
+  are estimates rather than medical advice, and actual outcomes may differ.
+- Expand Goal history to view previous target configurations and baselines.
+  History includes cleared plans and distinguishes the current plan; it does not
+  store retrospective attainment dates. The history is capped at 1,000 records.
+- English and Dutch use the same HTML, logic and centralized i18n dictionary.
+  JSON exports include the goal history; CSV exports keep their previous format.
+- Offline changes and goal history use the same snapshot sync protocol. A
+  conflicting active plan is resolved as a unit, while different history records
+  merge by ID. Refresh all devices after upgrading; outdated clients are blocked
+  from overwriting new goal history.
+
+### Upgrade
+
+1. Back up the existing database and optionally export local JSON from each device.
+2. Replace your source with this archive and rebuild the container image.
+3. Recreate your container with the **same data and backup volumes and secrets**.
+4. The server automatically adds nullable `goal_plan_id` and default-empty
+   `goal_history` columns without removing measurements or existing targets.
+5. Refresh/open the app online on all devices to load PWA cache v8.
+   Old SQLite backups and old JSON backups remain importable; restoring an older
+   backup intentionally restores its older contents.
+
+### Tests
+
+Run the standard automated suite:
+
+```bash
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+for test in goals goal_i18n merge client tracker sw; do
+  node "tests/test_$test.cjs" || exit 1
+done
+```
+
+An optional Playwright integration scenario is included in
+`tests/test_browser.cjs`. It must be run only against a **disposable test server**
+with a new SQLite database because it writes sample measurements and goals.
+Install Playwright/Chromium separately, start Flask with test credentials and
+`TRACKER_INSECURE_HTTP=1`, then run:
+
+```bash
+TRACKER_DISPOSABLE_TEST=1 TRACKER_PASSWORD=browser-test-password \
+  TRACKER_TEST_URL=http://127.0.0.1:8080 node tests/test_browser.cjs
+```
+
+Use `CHROMIUM_PATH` if you have a separate Chromium executable.

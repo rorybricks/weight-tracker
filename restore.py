@@ -1,6 +1,7 @@
 """Offline recovery of a Weight Tracker SQLite snapshot."""
 import argparse
 import datetime as dt
+import json
 import os
 import secrets
 import shutil
@@ -34,7 +35,7 @@ def inspect_and_reset(path, reset=False):
             raise ValueError("Invalid synchronization metadata")
         entries = [dict(row) for row in conn.execute("SELECT date,weight,fat,waist FROM measurement ORDER BY date")]
         validate_state(dict(version=1, height=p["height"],
-                            goals=dict(weight=p["goal_weight"], fat=p["goal_fat"], waist=p["goal_waist"], targetDate=p["goal_date"] if "goal_date" in p.keys() else None), entries=entries))
+                            goals=dict(weight=p["goal_weight"], fat=p["goal_fat"], waist=p["goal_waist"], targetDate=p["goal_date"] if "goal_date" in p.keys() else None), goalPlanId=p["goal_plan_id"] if "goal_plan_id" in p.keys() else None, goalHistory=json.loads(p["goal_history"]) if "goal_history" in p.keys() else [], entries=entries))
         # Verify the remaining required tables/columns before touching the live DB.
         conn.execute("SELECT request_id,digest,revision FROM sync_receipt LIMIT 1")
         conn.execute("SELECT id,failures,until FROM login_limit LIMIT 1")

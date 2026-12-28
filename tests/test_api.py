@@ -107,6 +107,51 @@ class APITest(unittest.TestCase):
         self.assertEqual(self.write(self.a,p).status_code,409)
         self.assertEqual(self.sync(self.a),current)
 
+    def test_goal_history_upgrade_sync_and_backup(self):
+        import sqlite3, hashlib, json
+        from contextlib import closing
+        from backup import copy_database
+        from restore import restore
+        # Simulate the prior schema with measurements and an existing receipt.
+        with closing(sqlite3.connect(self.config["DB_PATH"])) as conn, conn:
+            conn.execute("ALTER TABLE profile DROP COLUMN goal_history")
+            conn.execute("ALTER TABLE profile DROP COLUMN goal_plan_id")
+            conn.execute("UPDATE profile SET goal_weight=77, goal_date='2027-03-31'")
+            conn.execute("INSERT INTO measurement VALUES('2026-12-01',82,24,100)")
+            instance = conn.execute("SELECT instance FROM profile").fetchone()[0]
+            legacy = dict(version=1, height=180.0, goals=dict(weight=77.0,fat=None,waist=None,targetDate='2027-03-31'),
+                          entries=[dict(date='2026-12-01',weight=82.0,fat=24.0,waist=100.0)])
+            req = secrets.token_hex(16)
+            digest=hashlib.sha256(json.dumps([instance,0,legacy],sort_keys=True,separators=(",",":")).encode()).hexdigest()
+            conn.execute("INSERT INTO sync_receipt VALUES(?,?,0)",(req,digest))
+        app = create_app(self.config)
+        a,b = app.test_client(), app.test_client()
+        self.login(a); self.login(b)
+        current=self.sync(a)
+        self.assertEqual(current["state"]["goalHistory"],[])
+        self.assertEqual(current["state"]["goals"]["weight"],77)
+        self.assertEqual(self.write(a,dict(instance=instance,revision=0,state=legacy,request_id=req)).status_code,200)
+        goals=dict(weight=76,fat=18,waist=None,targetDate="2027-03-31")
+        record=dict(id="a"*32,startDate="2026-12-28",goals=goals,baseline=dict(weight=82,fat=24,waist=None))
+        current["state"].update(goals=goals,goalPlanId=record["id"],goalHistory=[record])
+        self.assertEqual(self.write(a,current).status_code,200)
+        received=self.sync(b);self.assertEqual(received["state"]["goalHistory"],[record])
+        invalid=copy.deepcopy(received);invalid["state"]["goals"]["weight"]=74
+        self.assertEqual(self.write(b,invalid).status_code,400)
+        invalid=copy.deepcopy(received);invalid["state"]["goalHistory"].append(record)
+        self.assertEqual(self.write(b,invalid).status_code,400)
+        stale=copy.deepcopy(received)
+        del stale["state"]["goalHistory"];del stale["state"]["goalPlanId"]
+        self.assertEqual(self.write(b,stale).status_code,426)
+        self.assertEqual(self.sync(a),received)
+        db=Path(self.config["DB_PATH"]); backups=db.parent/"backups";backups.mkdir()
+        source=backups/"tracker-2026-12-28.sqlite3"
+        copy_database(db,source)
+        restore(source,db,backups)
+        new=create_app(self.config).test_client();self.login(new)
+        self.assertEqual(self.sync(new)["state"]["goalHistory"],[record])
+        self.assertEqual(self.sync(new)["state"]["entries"],received["state"]["entries"])
+
     def test_rate_limit(self):
         for _ in range(5):
             self.assertEqual(self.a.post("/api/login",json={"password":"bad"},headers=HEADERS).status_code,401)

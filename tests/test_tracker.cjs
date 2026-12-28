@@ -5,8 +5,8 @@ const RealDate=Date; class FixedDate extends RealDate {constructor(...args){supe
 function makeContext(){
 const elements=new Map();
 function el(id){return {id,textContent:'',value:'',hidden:false,style:{},children:[],classList:{toggle(){}},addEventListener(n,f){this[n]=f},get valueAsNumber(){return this.value===''?NaN:Number(this.value)},append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},reset(){for(const id of ['entryDate','entryWeight','entryFat','entryWaist'])document.getElementById(id).value=''},setAttribute(){},focus(){},scrollIntoView(){},getBoundingClientRect(){return {width:0,height:0}}}}
-const document={getElementById(id){if(!elements.has(id))elements.set(id,el(id));return elements.get(id)},querySelectorAll(){return []},createElement:el};
-const ctx=vm.createContext({t:key=>key,Date:FixedDate,document,window:{addEventListener(){}},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},confirm:()=>true,console});
+const document={getElementById(id){if(!elements.has(id))elements.set(id,el(id));return elements.get(id)},querySelectorAll(){return []},createElement:el,createElementNS:(ns,tag)=>el(tag)};
+const ctx=vm.createContext({GoalAnalytics:require('../static/goals.js'),crypto:require('node:crypto').webcrypto,t:key=>key,Date:FixedDate,document,window:{addEventListener(){}},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},confirm:()=>true,console});
 vm.runInContext(script,ctx);return {ctx,run:s=>vm.runInContext(s,ctx)};
 }
 let {run}=makeContext();
@@ -185,3 +185,8 @@ assert.equal(run('goalProgress(82,79,76)'),50);
 assert.equal(run('goalProgress(76,79,82)'),50);
 run("$('goalDate').value='2027-05-01';$('goalsForm').submit({preventDefault(){}})");
 assert.equal(run('state.goals.targetDate'),'2027-05-01');
+
+run("state={...state,entries:[{date:'2026-12-01',weight:82,fat:24,waist:101},{date:'2026-12-07',weight:81.5,fat:23.5,waist:100},{date:'2026-12-14',weight:81,fat:23,waist:99},{date:'2026-12-28',weight:80,fat:22,waist:98}],goals:{weight:76,fat:null,waist:null,targetDate:'2027-03-31'},goalPlanId:null,goalHistory:[]};render()");
+assert.equal(run("$('goalProgress').children[0].children.some(c=>c.id==='svg')"),true);
+assert.equal(run("$('goalProgress').children[0].children.find(c=>c.id==='svg').children.filter(c=>c.id==='polyline').length"),4);
+console.log('PASS: goal chart actual/plan/target/forecast SVG rendering in DOM mock.');

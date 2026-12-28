@@ -2,13 +2,14 @@
 
 const SCOPE = self.registration.scope;
 const PREFIX = 'weight-tracker-pwa:' + SCOPE + ':';
-const CACHE = PREFIX + 'v7';
+const CACHE = PREFIX + 'v8';
 const url = path => new URL(path, SCOPE).href;
 const PAGE = url('index.html');
 const ROOT = url('./');
 const ASSETS = [
   PAGE,
   url('i18n.js'),
+  url('goals.js'),
   url('manifest.webmanifest'),
   url('sync.js'),
   url('icons/icon-192.png'),
