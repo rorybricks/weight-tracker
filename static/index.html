@@ -40,6 +40,7 @@
 
 .sync-card{margin-bottom:20px}.sync-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.sync-status{font-size:13px;color:var(--muted);margin-top:5px}.sync-card form{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-top:12px}.sync-card form .field{flex:1;min-width:160px;max-width:320px}.sync-conflicts{margin-top:14px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:12px}.sync-conflicts ul{padding-left:20px;font-size:13px;overflow-wrap:anywhere;max-height:230px;overflow:auto}.sync-conflicts .actions{margin-top:12px}.sync-card [hidden]{display:none!important}
 .goal-analysis{border-top:1px solid var(--border,#d6e0df);margin-top:16px;padding-top:14px}.goal-analysis h3{margin:0 0 5px;font-size:16px}.goal-analysis p{margin:6px 0}.goal-analysis progress{accent-color:#168e81;height:12px}.goal-chart{width:100%;max-width:740px;display:block;margin:10px 0;color:var(--muted)}.goal-milestones{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.goal-milestones span{border:1px solid currentColor;border-radius:20px;padding:3px 10px;font-size:12px;color:var(--muted)}.goal-milestones .met{color:#168e81;font-weight:600}.goal-forecast{font-weight:600}.goal-history{margin-top:18px;border-top:1px solid var(--border,#d6e0df);padding-top:12px}.goal-history summary{cursor:pointer;font-weight:600}.goal-history-row{padding:10px 0;border-bottom:1px solid var(--border,#d6e0df)}.goal-history-row p{margin:4px 0}
+textarea{box-sizing:border-box;width:100%;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:8px;padding:10px;resize:vertical}.measurement-note{white-space:pre-wrap;overflow-wrap:anywhere;max-width:230px;font-size:.8rem;margin-top:4px}.insight-controls{max-width:240px;margin:12px 0}.composition-bar{display:flex;height:16px;border-radius:6px;overflow:hidden;margin:6px 0 12px}.composition-fat{background:#b65770}.composition-lean{background:#388784}.insight-table{width:100%;border-collapse:collapse}.insight-table th,.insight-table td{text-align:left;padding:8px 6px;white-space:normal;overflow-wrap:anywhere}.report-note{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.insight-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:12px 0}
 </style>
 </head>
 <body>
@@ -72,7 +73,7 @@
 <div><label for="entryWeight"><span data-i18n="Weight">Weight</span></label><div class="field"><input id="entryWeight" max="700" min="1" placeholder="82.5" required="" step="0.1" type="number"/><span class="suffix">kg</span></div></div>
 <div><label for="entryFat"><span data-i18n="Body fat (optional)">Body fat (optional)</span></label><div class="field"><input id="entryFat" max="99.9" min="0.1" placeholder="24.2" step="0.1" type="number"/><span class="suffix">%</span></div></div>
 <div><label for="entryWaist"><span data-i18n="Waist circumference (optional)">Waist circumference (optional)</span></label><div class="field"><input id="entryWaist" max="500" min="1" placeholder="95.0" step="0.1" type="number"/><span class="suffix">cm</span></div></div>
-<div class="preview"><span><span data-i18n="Calculated BMI">Calculated BMI</span></span><strong id="bmiPreview">—</strong></div>
+<div><label for="entryNote"><span data-i18n="Measurement note (optional)">Measurement note (optional)</span></label><textarea id="entryNote" rows="3" maxlength="500"></textarea></div><div class="preview"><span><span data-i18n="Calculated BMI">Calculated BMI</span></span><strong id="bmiPreview">—</strong></div>
 <div class="form-actions"><button class="primary" id="saveButton" type="submit"><span data-i18n="Save measurement">Save measurement</span></button><button class="secondary" hidden="" id="cancelEdit" type="button"><span data-i18n="Cancel">Cancel</span></button></div>
 <p class="help"><span data-i18n="Fat mass and fat-free mass are estimates calculated from your recorded weight and body-fat percentage. They are unavailable when body fat is not recorded.">Fat mass and fat-free mass are estimates calculated from your recorded weight and body-fat percentage. They are unavailable when body fat is not recorded.</span></p>
 <div aria-live="polite" class="message" id="formMessage"></div></form></div>
@@ -84,6 +85,7 @@
 <div><label for="goalFat"><span data-i18n="Body fat goal">Body fat goal</span></label><div class="field"><input data-i18n-placeholder="Not set" id="goalFat" max="99.9" min="0.1" placeholder="Not set" step="0.1" type="number"/><span class="suffix">%</span></div></div>
 <div><label for="goalWaist"><span data-i18n="Waist goal">Waist goal</span></label><div class="field"><input data-i18n-placeholder="Not set" id="goalWaist" max="500" min="1" placeholder="Not set" step="0.1" type="number"/><span class="suffix">cm</span></div></div>
 <div><label for="goalDate"><span data-i18n="Target date (optional)">Target date (optional)</span></label><input id="goalDate" type="date"/></div></div><div class="goal-actions"><button class="primary" type="submit"><span data-i18n="Save goals">Save goals</span></button><span aria-live="polite" class="message" id="goalMessage"></span></div></form><p class="help composition-note"><span data-i18n="Goals are your own reference values, not medical recommendations.">Goals are your own reference values, not medical recommendations.</span></p><div id="goalProgress"></div><p class="help" data-i18n="Forecasts are descriptive estimates, not health advice or deadlines to meet. Trends use recent readings and may change.">Forecasts are descriptive estimates, not health advice or deadlines to meet. Trends use recent readings and may change.</p><details class="goal-history"><summary data-i18n="Goal history">Goal history</summary><p class="help" data-i18n="Each changed target creates a new plan. Previous plans are retained, including cleared goals.">Each changed target creates a new plan. Previous plans are retained, including cleared goals.</p><div id="goalHistory"></div></details></section>
+<section class="card"><div class="history-head"><h2><span data-i18n="Body composition analysis">Body composition analysis</span></h2><select id="compositionRange" aria-label="Analysis period" data-i18n-aria-label="Analysis period"><option value="all" data-i18n="All time">All time</option><option value="30" data-i18n="Last 30 days">Last 30 days</option><option value="90" data-i18n="Last 90 days">Last 90 days</option></select></div><p class="subtitle"><span data-i18n="Compare readings with both weight and body fat. Fat-free mass includes water, bone and other tissue, not just muscle.">Compare readings with both weight and body fat. Fat-free mass includes water, bone and other tissue, not just muscle.</span></p><div id="compositionResult"></div></section><section class="card"><div class="history-head"><h2><span data-i18n="Weekly report">Weekly report</span></h2><button class="secondary" id="reportDownload" type="button"><span data-i18n="Download report">Download report</span></button></div><div class="insight-controls"><label for="reportDate"><span data-i18n="Select a date in the week">Select a date in the week</span></label><input id="reportDate" type="date"></div><p class="subtitle"><span data-i18n="Monday–Sunday. Changes compare available averages with the previous calendar week.">Monday–Sunday. Changes compare available averages with the previous calendar week.</span></p><div id="reportResult"></div></section><section class="card"><h2><span data-i18n="Calorie calculator">Calorie calculator</span></h2><p class="subtitle"><span data-i18n="Estimate resting energy expenditure and daily maintenance energy for adults.">Estimate resting energy expenditure and daily maintenance energy for adults.</span></p><form id="energyForm"><div class="goal-fields"><div><label for="energyAge"><span data-i18n="Age (years)">Age (years)</span></label><input type="number" id="energyAge" required min="19" max="78" step="1"></div><div><label for="energyHeight"><span data-i18n="Height (cm)">Height (cm)</span></label><input type="number" id="energyHeight" required min="130" max="220" step="0.1"></div><div><label for="energyWeight"><span data-i18n="Weight (kg)">Weight (kg)</span></label><input type="number" id="energyWeight" required min="35" max="250" step="0.1"></div><div><label for="energySex"><span data-i18n="Equation sex coefficient">Equation sex coefficient</span></label><select id="energySex" required><option value="" data-i18n="Select">Select</option><option value="male" data-i18n="Male">Male</option><option value="female" data-i18n="Female">Female</option></select></div><div><label for="energyActivity"><span data-i18n="Activity level (approximate)">Activity level (approximate)</span></label><select id="energyActivity" required><option value="" data-i18n="Select">Select</option><option value="1.2" data-i18n="Mostly seated">Mostly seated</option><option value="1.4" data-i18n="Light activity">Light activity</option><option value="1.6" data-i18n="Moderate activity">Moderate activity</option><option value="1.8" data-i18n="High activity">High activity</option></select></div></div><div class="goal-actions"><button type="button" class="secondary" id="energyUseProfile"><span data-i18n="Use latest measurement and profile">Use latest measurement and profile</span></button><button type="submit" class="primary"><span data-i18n="Calculate estimate">Calculate estimate</span></button></div></form><div id="energyResult" aria-live="polite"></div><p class="help"><span data-i18n="Estimates only, not a calorie target or diet plan. For ages 19–78; not intended for pregnancy, breastfeeding or medical situations. Activity multipliers are approximate.">Estimates only, not a calorie target or diet plan. For ages 19–78; not intended for pregnancy, breastfeeding or medical situations. Activity multipliers are approximate.</span> <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener noreferrer">Mifflin–St Jeor (1990)</a>.</p></section>
 <section class="card weekly-card"><div class="history-head"><div><h2><span data-i18n="Weekly averages">Weekly averages</span></h2><p class="subtitle"><span data-i18n="Monday–Sunday · average and change from the previous calendar week">Monday–Sunday · average and change from the previous calendar week</span></p></div><div class="actions"><button class="secondary" id="exportWeekly" type="button"><span data-i18n="Export weekly CSV">Export weekly CSV</span></button><button class="secondary" id="exportRolling" type="button"><span data-i18n="Export rolling CSV">Export rolling CSV</span></button></div></div>
 <div class="table-wrap"><table><thead><tr><th>Week</th><th><span data-i18n="Avg weight (kg)">Avg weight (kg)</span></th><th><span data-i18n="Avg BMI">Avg BMI</span></th><th><span data-i18n="Avg body fat (%)">Avg body fat (%)</span></th><th><span data-i18n="Avg waist (cm)">Avg waist (cm)</span></th><th><span data-i18n="Avg fat mass (kg)">Avg fat mass (kg)</span></th><th><span data-i18n="Avg fat-free mass (kg)">Avg fat-free mass (kg)</span></th><th><span data-i18n="Avg waist/height">Avg waist/height</span></th><th><span data-i18n="Days logged">Days logged</span></th><th><span data-i18n="Fat readings">Fat readings</span></th><th><span data-i18n="Waist readings">Waist readings</span></th></tr></thead><tbody id="weeklyHistory"></tbody></table></div><p class="help weekly-note"><span data-i18n="The smaller number below each average is the difference from the immediately preceding calendar week. Missing readings are excluded. The current partial week is compared with all available readings from the previous week; — means no comparison is available.">The smaller number below each average is the difference from the immediately preceding calendar week. Missing readings are excluded. The current partial week is compared with all available readings from the previous week; — means no comparison is available.</span></p></section>
 <section class="card month-card"><div class="history-head"><div><h2><span data-i18n="Monthly averages">Monthly averages</span></h2><p class="subtitle"><span data-i18n="Calendar months · average of recorded measurements">Calendar months · average of recorded measurements</span></p></div><div class="actions"><button class="secondary" id="exportMonthly" type="button"><span data-i18n="Export monthly CSV">Export monthly CSV</span></button></div></div>
@@ -95,6 +97,7 @@
 </main>
 <script src="./i18n.js"></script>
 <script src="./goals.js"></script>
+<script src="./insights.js"></script>
 <script>
 'use strict';
 const KEY='weightBodyTracker.v1';
@@ -109,11 +112,11 @@ const metricKeys=['weight','bmi','fat','waist','fatMass','leanMass','ratio'];
 const goalFields={weight:{id:'goalWeight',min:1,max:700,unit:' kg'},fat:{id:'goalFat',min:.1,max:99.9,unit:'%'},waist:{id:'goalWaist',min:1,max:500,unit:' cm'}};
 const emptyGoals=()=>({weight:null,fat:null,waist:null,targetDate:null});
 const validGoals=g=>g==null||(typeof g==='object'&&!Array.isArray(g)&&(g.targetDate==null||validCalendarDate(g.targetDate))&&Object.entries(goalFields).every(([key,f])=>g[key]==null||validNum(g[key],f.min,f.max)));
-const validState=s=>s&&s.version===1&&validGoals(s.goals)&&GoalAnalytics.valid(s)&&validNum(s.height,50,250)&&Array.isArray(s.entries)&&s.entries.every(e=>e&&validCalendarDate(e.date)&&validNum(e.weight,1,700)&&(e.fat===null||validNum(e.fat,.1,99.9))&&(e.waist==null||validNum(e.waist,1,500)))&&new Set(s.entries.map(e=>e.date)).size===s.entries.length;
-let state={version:1,height:180,goals:emptyGoals(),goalPlanId:null,goalHistory:[],entries:[]}, editableDate=null, metric='weight', syncMeta=null;
+const validState=s=>s&&s.version===1&&(s.notesVersion===undefined||s.notesVersion===1)&&validGoals(s.goals)&&GoalAnalytics.valid(s)&&validNum(s.height,50,250)&&Array.isArray(s.entries)&&s.entries.every(e=>e&&validCalendarDate(e.date)&&validNum(e.weight,1,700)&&(e.fat===null||validNum(e.fat,.1,99.9))&&(e.waist==null||validNum(e.waist,1,500))&&(e.note===undefined||(typeof e.note==="string"&&e.note.length<=500&&!/[\uD800-\uDFFF]/u.test(e.note))))&&new Set(s.entries.map(e=>e.date)).size===s.entries.length;
+let state={version:1,notesVersion:1,height:180,goals:emptyGoals(),goalPlanId:null,goalHistory:[],entries:[]}, editableDate=null, metric='weight', syncMeta=null;
 function warning(msg){$('storageWarning').hidden=false;$('storageWarning').textContent=msg;}
 try{const raw=localStorage.getItem(KEY);if(raw!==null){const parsed=JSON.parse(raw);if(!validState(parsed))throw Error('Invalid stored data');state=normalizeState(parsed);syncMeta=parsed.sync??null;}}catch(e){warning(t("Existing browser storage could not be read. Export any new entries as a backup."));}
-function normalizeState(s){return {version:1,height:s.height,goals:{...Object.fromEntries(Object.keys(goalFields).map(k=>[k,s.goals?.[k]??null])),targetDate:s.goals?.targetDate??null},...GoalAnalytics.canonical(s),entries:s.entries.map(({date,weight,fat,waist})=>({date,weight,fat,waist:waist??null}))};}
+function normalizeState(s){return {version:1,notesVersion:1,height:s.height,goals:{...Object.fromEntries(Object.keys(goalFields).map(k=>[k,s.goals?.[k]??null])),targetDate:s.goals?.targetDate??null},...GoalAnalytics.canonical(s),entries:s.entries.map(({date,weight,fat,waist,note})=>({date,weight,fat,waist:waist??null,...(note?{note}:{})}))};}
 function persist(next,meta=syncMeta){syncMeta=meta;try{localStorage.setItem(KEY,JSON.stringify({...next,sync:meta}));$('storageWarning').hidden=true;}catch(e){warning(t("Browser storage is unavailable or full. Changes are held only while this page is open; export a backup now."));}state=next;render();window.weightSyncChanged?.();}
 function bmi(weight){return weight/((state.height/100)**2);}
 function getValue(e,m){
@@ -242,6 +245,66 @@ function renderGoalHistory(){
     parent.append(row);
   }
 }
+const insightLabels={weight:'Weight',fat:'Body fat',waist:'Waist',fatMass:'Fat mass',leanMass:'Fat-free mass'};
+function insightValue(v,k,change=false){
+  if(v==null)return '—';
+  const unit=k==='fat'?(change?' pp':'%'):k==='waist'?' cm':' kg';
+  return (change&&v>=.05?'+':'')+new Intl.NumberFormat(t('en-GB'),{minimumFractionDigits:1,maximumFractionDigits:1}).format(Math.abs(v)<.05?0:v)+unit;
+}
+function renderComposition(){
+  const target=$('compositionResult');target.replaceChildren();
+  const range=$('compositionRange').value;
+  const a=TrackerInsights.composition(ordered(),localDate(),range==='all'||!range?null:Number(range));
+  goalText(target,'p',t('Paired readings: ')+a.count,'help');
+  if(!a.last){goalText(target,'p',t('No paired measurements in this period.'));return;}
+  const grid=goalText(target,'div','','insight-grid');
+  for(const [label,e] of (a.count>1?[['First paired reading',a.first],['Latest paired reading',a.last]]:[['Latest paired reading',a.last]])){
+    const card=goalText(grid,'div','');
+    goalText(card,'strong',t(label)+' · '+fmtDate(e.date));
+    goalText(card,'p',t('Weight')+': '+insightValue(e.weight,'weight')+' · '+t('Body fat')+': '+insightValue(e.fat,'fat'));
+    const bar=goalText(card,'div','','composition-bar');bar.setAttribute('aria-hidden','true');
+    goalText(bar,'div','','composition-fat').style.width=e.fat+'%';
+    goalText(bar,'div','','composition-lean').style.width=(100-e.fat)+'%';
+    goalText(card,'p',t('Fat mass')+': '+insightValue(e.fatMass,'fatMass')+' · '+t('Fat-free mass')+': '+insightValue(e.leanMass,'leanMass'));
+  }
+  if(a.change){goalText(target,'strong',t('Change between paired readings'));goalText(target,'p',Object.entries(a.change).map(([k,v])=>t(insightLabels[k])+': '+insightValue(v,k,true)).join(' · '));}
+  else goalText(target,'p',t('No earlier paired reading for comparison.'),'help');
+}
+function selectedReport(){
+  const date=$('reportDate').value;return TrackerInsights.weeklyReport(ordered(),validDate(date)?date:localDate());
+}
+function reportLines(r){
+  const lines=[t('Weekly report')+' · '+fmtDate(r.start)+' – '+fmtDate(r.end),t('Recorded days: ')+r.count+'/7'];
+  for(const k of TrackerInsights.keys){const m=r.metrics[k];lines.push(t(insightLabels[k])+': '+insightValue(m.current,k)+' | '+t('Previous week')+': '+insightValue(m.prior,k)+' | '+t('Change')+': '+insightValue(m.change,k,true)+' | '+t('Recorded readings')+': '+m.count);}
+  lines.push('',t('Measurement notes'),...(r.notes.length?r.notes.map(e=>fmtDate(e.date)+': '+e.note):[t('No notes this week.')]));
+  return lines;
+}
+function renderReport(){
+  const target=$('reportResult');target.replaceChildren();const r=selectedReport();
+  goalText(target,'strong',fmtDate(r.start)+' – '+fmtDate(r.end));
+  goalText(target,'p',t('Recorded days: ')+r.count+'/7');
+  if(!r.count)goalText(target,'p',t('No measurements this week.'));
+  const table=goalText(target,'table','','insight-table'),head=goalText(table,'thead',''),hr=goalText(head,'tr','');
+  for(const key of ['Measurement','This week','Previous week','Change','Recorded readings']){const th=goalText(hr,'th',t(key));th.setAttribute('scope','col');}
+  const body=goalText(table,'tbody','');
+  for(const k of TrackerInsights.keys){const m=r.metrics[k],tr=goalText(body,'tr','');const th=goalText(tr,'th',t(insightLabels[k]));th.setAttribute('scope','row');for(const v of [insightValue(m.current,k),insightValue(m.prior,k),insightValue(m.change,k,true),String(m.count)])goalText(tr,'td',v);}
+  goalText(target,'h3',t('Measurement notes'));
+  if(!r.notes.length)goalText(target,'p',t('No notes this week.'),'help');
+  for(const e of r.notes)goalText(target,'p',fmtDate(e.date)+': '+e.note,'report-note');
+}
+$('compositionRange').addEventListener('change',renderComposition);
+$('reportDate').addEventListener('change',renderReport);
+$('reportDownload').onclick=()=>{const r=selectedReport();download('weight-tracker-report-'+r.start+'.txt',reportLines(r).join('\r\n'),'text/plain;charset=utf-8');};
+$('energyUseProfile').onclick=()=>{$('energyHeight').value=state.height;$('energyWeight').value=ordered().at(-1)?.weight??'';$('energyResult').replaceChildren();};
+$('energyForm').addEventListener('input',()=>$('energyResult').replaceChildren());
+$('energyForm').addEventListener('submit',ev=>{
+  ev.preventDefault();const result=$('energyResult');result.replaceChildren();
+  const e=TrackerInsights.energy({age:$('energyAge').valueAsNumber,height:$('energyHeight').valueAsNumber,weight:$('energyWeight').valueAsNumber,sex:$('energySex').value,activity:Number($('energyActivity').value)});
+  if(!e){goalText(result,'p',t('Check the calculator inputs.'));return;}
+  const grid=goalText(result,'div','','insight-grid'),fmt=n=>new Intl.NumberFormat(t('en-GB')).format(Math.round(n/10)*10)+' kcal/day';
+  for(const [key,value] of [['Resting energy estimate',e.resting],['Maintenance energy estimate',e.maintenance]]){const card=goalText(grid,'div','');goalText(card,'p',t(key));goalText(card,'strong',fmt(value).replace('kcal/day',t('kcal/day')));}
+});
+
 function render(){
   const entries=ordered();
   const currentAverage=averageMetrics(lastSevenDays(entries));const currentWeek=weeklyAverages(entries).find(row=>row.date===weekStart(localDate()));
@@ -266,14 +329,15 @@ function render(){
     const edit=document.createElement('button');edit.className='small';edit.type='button';edit.textContent=t("Edit");edit.onclick=()=>editEntry(e);
     const del=document.createElement('button');del.className='small danger';del.type='button';del.textContent=t("Delete");del.style.marginLeft='6px';del.onclick=()=>{if(confirm(t("Delete the measurement for ")+fmtDate(e.date)+'?')){if(editableDate===e.date)resetForm();persist({...state,entries:state.entries.filter(x=>x.date!==e.date)});message($('historyMessage'),t("Measurement deleted."));}};
     td.append(edit,del);tr.append(td);$('history').append(tr);
+    if(e.note)goalText(tr.children[0],'div',e.note,'measurement-note');
   }
-  renderGoalProgress();renderWeekly();renderMonthly();renderCalendar();$('height').value=state.height;for(const [key,f] of Object.entries(goalFields))$(f.id).value=state.goals[key]??'';$('goalDate').value=state.goals.targetDate??'';updatePreview();draw();
+  renderComposition();renderReport();renderGoalProgress();renderWeekly();renderMonthly();renderCalendar();$('height').value=state.height;for(const [key,f] of Object.entries(goalFields))$(f.id).value=state.goals[key]??'';$('goalDate').value=state.goals.targetDate??'';updatePreview();draw();
 }
 function updatePreview(){const w=$('entryWeight').valueAsNumber;$('bmiPreview').textContent=validNum(w,1,700)?format(bmi(w)):'—';}
-function resetForm(){editableDate=null;$('entryForm').reset();$('entryDate').value=localDate();$('entryDate').max=localDate();$('formTitle').textContent=t("Log measurement");$('saveButton').textContent=t("Save measurement");$('cancelEdit').hidden=true;updatePreview();message($('formMessage'),'');}
-function editEntry(e){editableDate=e.date;$('entryDate').value=e.date;$('entryWeight').value=e.weight;$('entryFat').value=e.fat??'';$('entryWaist').value=e.waist??'';$('formTitle').textContent=t("Edit measurement");$('saveButton').textContent=t("Update measurement");$('cancelEdit').hidden=false;message($('formMessage'),'');updatePreview();$('entryWeight').focus();$('entryForm').scrollIntoView({block:'nearest',behavior:'smooth'});}
+function resetForm(){editableDate=null;$('entryForm').reset();$('entryNote').value='';$('entryDate').value=localDate();$('entryDate').max=localDate();$('formTitle').textContent=t("Log measurement");$('saveButton').textContent=t("Save measurement");$('cancelEdit').hidden=true;updatePreview();message($('formMessage'),'');}
+function editEntry(e){editableDate=e.date;$('entryDate').value=e.date;$('entryWeight').value=e.weight;$('entryFat').value=e.fat??'';$('entryWaist').value=e.waist??'';$('entryNote').value=e.note??'';$('formTitle').textContent=t("Edit measurement");$('saveButton').textContent=t("Update measurement");$('cancelEdit').hidden=false;message($('formMessage'),'');updatePreview();$('entryWeight').focus();$('entryForm').scrollIntoView({block:'nearest',behavior:'smooth'});}
 $('entryWeight').addEventListener('input',updatePreview);$('cancelEdit').onclick=resetForm;
-$('entryForm').addEventListener('submit',ev=>{ev.preventDefault();const date=$('entryDate').value,weight=$('entryWeight').valueAsNumber,fat=$('entryFat').value===''?null:$('entryFat').valueAsNumber,waist=$('entryWaist').value===''?null:$('entryWaist').valueAsNumber;if(!validDate(date)||!validNum(weight,1,700)||(fat!==null&&!validNum(fat,.1,99.9))||(waist!==null&&!validNum(waist,1,500))){message($('formMessage'),t("Check the date and measurement values."),true);return;}const exists=state.entries.some(e=>e.date===date&&e.date!==editableDate);if(exists&&!confirm(t("A measurement already exists for this date. Replace it?")))return;persist({...state,entries:[...state.entries.filter(e=>e.date!==date&&e.date!==editableDate),{date,weight,fat,waist}]});resetForm();message($('formMessage'),t("Measurement saved."));});
+$('entryForm').addEventListener('submit',ev=>{ev.preventDefault();const date=$('entryDate').value,weight=$('entryWeight').valueAsNumber,fat=$('entryFat').value===''?null:$('entryFat').valueAsNumber,waist=$('entryWaist').value===''?null:$('entryWaist').valueAsNumber;const note=$('entryNote').value;if(note.length>500||/[\uD800-\uDFFF]/u.test(note)||!validDate(date)||!validNum(weight,1,700)||(fat!==null&&!validNum(fat,.1,99.9))||(waist!==null&&!validNum(waist,1,500))){message($('formMessage'),t("Check the date and measurement values."),true);return;}const exists=state.entries.some(e=>e.date===date&&e.date!==editableDate);if(exists&&!confirm(t("A measurement already exists for this date. Replace it?")))return;persist({...state,entries:[...state.entries.filter(e=>e.date!==date&&e.date!==editableDate),{date,weight,fat,waist,...(note?{note}:{})}]});resetForm();message($('formMessage'),t("Measurement saved."));});
 $('heightForm').addEventListener('submit',ev=>{ev.preventDefault();const height=$('height').valueAsNumber;if(!validNum(height,50,250))return;persist({...state,height});message($('formMessage'),t("Height saved. BMI recalculated."));});
 $('goalsForm').addEventListener('submit',ev=>{ev.preventDefault();const goals=emptyGoals();for(const [key,f] of Object.entries(goalFields)){const input=$(f.id);const v=input.value===''?null:input.valueAsNumber;if(v!==null&&!validNum(v,f.min,f.max)){message($('goalMessage'),t("Check the goal values."),true);return;}goals[key]=v;}goals.targetDate=$('goalDate').value||null;if(goals.targetDate&&!validCalendarDate(goals.targetDate)){message($('goalMessage'),t("Check the target date."),true);return;}if((state.goalHistory??[]).length>=999&&!GoalAnalytics.sameTargets(state.goals,goals)){message($('goalMessage'),t("Goal history limit reached; export a backup before replacing history."),true);return;}const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');persist(GoalAnalytics.save(state,goals,localDate(),newId));message($('goalMessage'),t("Goals saved."));});
 document.querySelectorAll('[data-metric]').forEach(b=>b.onclick=()=>{metric=b.dataset.metric;document.querySelectorAll('[data-metric]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();});
@@ -326,6 +390,9 @@ $('exportRolling').onclick=()=>download('weight-tracker-rolling-'+localDate()+'.
 $('importButton').onclick=()=>$('importFile').click();
 $('importFile').onchange=async()=>{const file=$('importFile').files[0];$('importFile').value='';if(!file)return;try{const imported=JSON.parse(await file.text());if(!validState(imported))throw Error('Invalid backup format');if(!confirm(t("Replace your current profile and all measurements (including on the server after synchronization) with ")+imported.entries.length+t(" imported entries?")))return;resetForm();persist(normalizeState(imported));message($('historyMessage'),t("Backup imported successfully."));}catch(e){message($('historyMessage'),t("Could not import this backup. Existing measurements were not changed."),true);}};
 if('ResizeObserver'in window)new ResizeObserver(draw).observe($('canvasWrap'));else window.addEventListener('resize',draw);
+$('reportDate').value=localDate();$('reportDate').max=localDate();$('compositionRange').value='all';
+$('energyHeight').value=state.height;
+$('energyWeight').value=ordered().at(-1)?.weight??'';
 applyTheme(themePreference);resetForm();render();
 </script>
 <script>

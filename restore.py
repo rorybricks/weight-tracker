@@ -33,7 +33,8 @@ def inspect_and_reset(path, reset=False):
         p = profile[0]
         if not isinstance(p["instance"], str) or not p["instance"] or type(p["revision"]) is not int or p["revision"] < 0:
             raise ValueError("Invalid synchronization metadata")
-        entries = [dict(row) for row in conn.execute("SELECT date,weight,fat,waist FROM measurement ORDER BY date")]
+        note_column = ",note" if "note" in {row[1] for row in conn.execute("PRAGMA table_info(measurement)")} else ""
+        entries = [dict(row) for row in conn.execute("SELECT date,weight,fat,waist"+note_column+" FROM measurement ORDER BY date")]
         validate_state(dict(version=1, height=p["height"],
                             goals=dict(weight=p["goal_weight"], fat=p["goal_fat"], waist=p["goal_waist"], targetDate=p["goal_date"] if "goal_date" in p.keys() else None), goalPlanId=p["goal_plan_id"] if "goal_plan_id" in p.keys() else None, goalHistory=json.loads(p["goal_history"]) if "goal_history" in p.keys() else [], entries=entries))
         # Verify the remaining required tables/columns before touching the live DB.

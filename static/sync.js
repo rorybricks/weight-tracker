@@ -2,8 +2,8 @@
 // Export pure helpers for tests; runtime uses the existing local tracker state.
 const TrackerMerge = (() => {
   const G=typeof GoalAnalytics!=='undefined'?GoalAnalytics:require('./goals.js');
-  const initial = () => ({version:1,height:180,goals:{weight:null,fat:null,waist:null,targetDate:null},goalPlanId:null,goalHistory:[],entries:[]});
-  const canonical = s => ({version:1,height:s.height,goals:{weight:s.goals?.weight??null,fat:s.goals?.fat??null,waist:s.goals?.waist??null,targetDate:s.goals?.targetDate??null},...G.canonical(s),entries:s.entries.map(e=>({date:e.date,weight:e.weight,fat:e.fat??null,waist:e.waist??null})).sort((a,b)=>a.date.localeCompare(b.date))});
+  const initial = () => ({version:1,notesVersion:1,height:180,goals:{weight:null,fat:null,waist:null,targetDate:null},goalPlanId:null,goalHistory:[],entries:[]});
+  const canonical = s => ({version:1,notesVersion:1,height:s.height,goals:{weight:s.goals?.weight??null,fat:s.goals?.fat??null,waist:s.goals?.waist??null,targetDate:s.goals?.targetDate??null},...G.canonical(s),entries:s.entries.map(e=>({date:e.date,weight:e.weight,fat:e.fat??null,waist:e.waist??null,...(e.note?{note:e.note}:{})})).sort((a,b)=>a.date.localeCompare(b.date))});
   const equal = (a,b) => JSON.stringify(a)===JSON.stringify(b);
   const same = (a,b) => equal(canonical(a),canonical(b));
   function merge(base, local, remote, choice=null) {
@@ -106,7 +106,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined')(() => {
   }
   function validRemote(r){return r&&typeof r.instance==='string'&&Number.isSafeInteger(r.revision)&&r.revision>=0&&validState(r.state);}
   function showConflict(items,remote,local){
-    const desc=v=>v?.goals?[t('weight goal')+': '+(v.goals.weight??'—'),t('fat goal')+': '+(v.goals.fat??'—'),t('waist goal')+': '+(v.goals.waist??'—'),t('targetDate goal')+': '+(v.goals.targetDate??'—')].join(' · '):v===null?t("Not set / deleted"):typeof v==='object'?v.weight+' kg'+(v.fat===null?'':', '+v.fat+t("% fat"))+(v.waist===null?'':', '+v.waist+t(" cm waist")):String(v);
+    const desc=v=>v?.goals?[t('weight goal')+': '+(v.goals.weight??'—'),t('fat goal')+': '+(v.goals.fat??'—'),t('waist goal')+': '+(v.goals.waist??'—'),t('targetDate goal')+': '+(v.goals.targetDate??'—')].join(' · '):v===null?t("Not set / deleted"):typeof v==='object'?v.weight+' kg'+(v.fat===null?'':', '+v.fat+t("% fat"))+(v.waist===null?'':', '+v.waist+t(" cm waist"))+(v.note?"; "+t("Measurement note")+": "+v.note:""):String(v);
     conflict={remote,local,items};choice=null;
     $('syncConflictList').replaceChildren();
     for(const item of items){

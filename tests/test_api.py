@@ -92,6 +92,42 @@ class APITest(unittest.TestCase):
         a["state"]["entries"][0]["weight"]=82
         self.assertEqual(self.write(self.a,a).status_code,400)
 
+    def test_notes_migration_sync_and_restore(self):
+        import sqlite3, hashlib, json
+        from contextlib import closing
+        from backup import copy_database
+        from restore import restore
+        db = Path(self.config["DB_PATH"])
+        with closing(sqlite3.connect(db)) as conn, conn:
+            conn.execute("ALTER TABLE measurement DROP COLUMN note")
+            conn.execute("INSERT INTO measurement VALUES('2026-12-27',81,24,99)")
+        self.app = create_app(self.config)
+        a,b = self.app.test_client(),self.app.test_client()
+        self.login(a); self.login(b)
+        legacy = self.sync(a)
+        legacy["state"].pop("notesVersion")
+        req = secrets.token_hex(16)
+        digest = hashlib.sha256(json.dumps([legacy["instance"],legacy["revision"],legacy["state"]],sort_keys=True,separators=(",",":")).encode()).hexdigest()
+        with closing(sqlite3.connect(db)) as conn,conn:
+            conn.execute("INSERT INTO sync_receipt VALUES(?,?,?)",(req,digest,legacy["revision"]))
+        self.assertEqual(self.write(a,{**legacy,"request_id":req}).status_code,200)
+        current = self.sync(a); current["state"]["entries"][0]["note"] = "Wandeling 🌷 <test>\nGoed geslapen"
+        self.assertEqual(self.write(a,current).status_code,200)
+        received = self.sync(b)
+        self.assertEqual(received["state"]["entries"][0]["note"],current["state"]["entries"][0]["note"])
+        stale = copy.deepcopy(received); stale["state"].pop("notesVersion"); stale["state"]["entries"][0].pop("note")
+        self.assertEqual(self.write(b,stale).status_code,426)
+        for note in [123, None, "x"*501, "🌷"*251, "\ud800"]:
+            invalid=copy.deepcopy(received);invalid["state"]["entries"][0]["note"]=note
+            self.assertEqual(self.write(b,invalid).status_code,400)
+        backups=db.parent/"notes-backups";backups.mkdir()
+        source=backups/"notes.sqlite3";copy_database(db,source)
+        received["state"]["entries"][0].pop("note")
+        self.assertEqual(self.write(b,received).status_code,200)
+        self.assertNotIn("note",self.sync(a)["state"]["entries"][0])
+        restore(source,db,backups)
+        self.assertEqual(self.sync(a)["state"]["entries"][0]["note"],current["state"]["entries"][0]["note"])
+
     def test_validation(self):
         self.login(self.a)
         current = self.sync(self.a)
@@ -117,7 +153,7 @@ class APITest(unittest.TestCase):
             conn.execute("ALTER TABLE profile DROP COLUMN goal_history")
             conn.execute("ALTER TABLE profile DROP COLUMN goal_plan_id")
             conn.execute("UPDATE profile SET goal_weight=77, goal_date='2027-03-31'")
-            conn.execute("INSERT INTO measurement VALUES('2026-12-01',82,24,100)")
+            conn.execute("INSERT INTO measurement(date,weight,fat,waist) VALUES('2026-12-01',82,24,100)")
             instance = conn.execute("SELECT instance FROM profile").fetchone()[0]
             legacy = dict(version=1, height=180.0, goals=dict(weight=77.0,fat=None,waist=None,targetDate='2027-03-31'),
                           entries=[dict(date='2026-12-01',weight=82.0,fat=24.0,waist=100.0)])

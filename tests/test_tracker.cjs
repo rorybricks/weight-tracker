@@ -6,7 +6,7 @@ function makeContext(){
 const elements=new Map();
 function el(id){return {id,textContent:'',value:'',hidden:false,style:{},children:[],classList:{toggle(){}},addEventListener(n,f){this[n]=f},get valueAsNumber(){return this.value===''?NaN:Number(this.value)},append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},reset(){for(const id of ['entryDate','entryWeight','entryFat','entryWaist'])document.getElementById(id).value=''},setAttribute(){},focus(){},scrollIntoView(){},getBoundingClientRect(){return {width:0,height:0}}}}
 const document={getElementById(id){if(!elements.has(id))elements.set(id,el(id));return elements.get(id)},querySelectorAll(){return []},createElement:el,createElementNS:(ns,tag)=>el(tag)};
-const ctx=vm.createContext({GoalAnalytics:require('../static/goals.js'),crypto:require('node:crypto').webcrypto,t:key=>key,Date:FixedDate,document,window:{addEventListener(){}},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},confirm:()=>true,console});
+const ctx=vm.createContext({TrackerInsights:require('../static/insights.js'),GoalAnalytics:require('../static/goals.js'),crypto:require('node:crypto').webcrypto,t:key=>key,Date:FixedDate,document,window:{addEventListener(){}},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},confirm:()=>true,console});
 vm.runInContext(script,ctx);return {ctx,run:s=>vm.runInContext(s,ctx)};
 }
 let {run}=makeContext();

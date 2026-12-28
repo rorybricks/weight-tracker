@@ -11,6 +11,7 @@ for(const lang of ['en','nl']){
   assert.equal(item.textContent,lang==='nl'?'Doelgeschiedenis':'Goal history');
   assert.equal(vm.runInContext("t('Estimated target date: ')",ctx),lang==='nl'?'Geschatte datum waarop het doel wordt bereikt: ':'Estimated target date: ');
   const html=fs.readFileSync(require('node:path').join(__dirname,'../static/index.html'),'utf8');
+  for(const key of ['Body composition analysis','Measurement note (optional)','Weekly report','Calorie calculator','Analysis period','Maintenance energy estimate'])assert(vm.runInContext('Object.hasOwn(translations.nl,'+JSON.stringify(key)+')',ctx),key);
   const block=html.slice(html.indexOf('function goalProgress('),html.indexOf('function render(){'));
   for(const [,key] of block.matchAll(/\bt\('([^']+)'\)/g))assert(vm.runInContext('Object.hasOwn(translations.nl,'+JSON.stringify(key)+')',ctx),key);
 }

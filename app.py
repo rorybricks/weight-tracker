@@ -26,6 +26,8 @@ def number(value, lower, upper):
 def validate_state(data):
     if not isinstance(data, dict) or type(data.get("version")) is not int or data["version"] != 1:
         raise ValueError("Invalid snapshot version")
+    if "notesVersion" in data and (type(data["notesVersion"]) is not int or data["notesVersion"] != 1):
+        raise ValueError("Invalid notes version")
     height, goals, entries = data.get("height"), data.get("goals"), data.get("entries")
     if not number(height, 50, 250) or not isinstance(goals, dict) or not isinstance(entries, list) or len(entries) > 20000:
         raise ValueError("Invalid profile or entries")
@@ -86,8 +88,13 @@ def validate_state(data):
                 clean[key] = value
             else:
                 raise ValueError("Invalid measurement")
+        note = row.get("note", "")
+        if not isinstance(note, str) or len(note.encode("utf-16-le")) // 2 > 500:
+            raise ValueError("Invalid measurement note")
+        if note:
+            clean["note"] = note
         clean_entries.append(clean)
-    return dict(version=1, height=height, goals=clean_goals, goalPlanId=active, goalHistory=sorted(clean_history, key=lambda p:p["id"]),
+    return dict(version=1, notesVersion=1, height=height, goals=clean_goals, goalPlanId=active, goalHistory=sorted(clean_history, key=lambda p:p["id"]),
                 entries=sorted(clean_entries, key=lambda row: row["date"]))
 
 
@@ -145,14 +152,19 @@ def create_app(test_config=None):
             conn.execute("ALTER TABLE profile ADD COLUMN goal_history TEXT NOT NULL DEFAULT '[]'")
         if "goal_plan_id" not in {row[1] for row in conn.execute("PRAGMA table_info(profile)")}:
             conn.execute("ALTER TABLE profile ADD COLUMN goal_plan_id TEXT")
+        if "note" not in {row[1] for row in conn.execute("PRAGMA table_info(measurement)")}:
+            conn.execute("ALTER TABLE measurement ADD COLUMN note TEXT NOT NULL DEFAULT ''")
         conn.execute("INSERT OR IGNORE INTO profile(id,instance,revision,height,goal_weight,goal_fat,goal_waist) VALUES(1,?,0,180,NULL,NULL,NULL)", (secrets.token_hex(16),))
         conn.execute("INSERT OR IGNORE INTO login_limit VALUES(1,0,0)")
 
     def snapshot(conn):
         p = conn.execute("SELECT * FROM profile WHERE id=1").fetchone()
-        rows = [dict(row) for row in conn.execute("SELECT date,weight,fat,waist FROM measurement ORDER BY date")]
+        rows = [dict(row) for row in conn.execute("SELECT date,weight,fat,waist,note FROM measurement ORDER BY date")]
+        for row in rows:
+            if not row["note"]:
+                del row["note"]
         return dict(instance=p["instance"], revision=p["revision"],
-                    state=dict(version=1, height=p["height"],
+                    state=dict(version=1, notesVersion=1, height=p["height"],
                                goals=dict(weight=p["goal_weight"], fat=p["goal_fat"], waist=p["goal_waist"], targetDate=p["goal_date"]), goalPlanId=p["goal_plan_id"], goalHistory=json.loads(p["goal_history"]), entries=rows))
 
     def error(message, code):
@@ -235,9 +247,13 @@ def create_app(test_config=None):
             receipt = conn.execute("SELECT digest,revision FROM sync_receipt WHERE request_id=?", (request_id,)).fetchone()
             if payload["instance"] == current["instance"] and receipt:
                 # Previously acknowledged writes may use the old snapshot digest.
-                legacy = {k:v for k,v in incoming.items() if k not in ("goalPlanId","goalHistory")}
-                old_digest = hashlib.sha256(json.dumps([payload["instance"], payload["revision"], legacy], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-                legacy_retry = "goalHistory" not in payload["state"] and hmac.compare_digest(receipt["digest"], old_digest)
+                legacy_retry = False
+                if "notesVersion" not in payload["state"] and not any(e.get("note") for e in incoming["entries"]):
+                    legacy = {k:v for k,v in incoming.items() if k != "notesVersion"}
+                    candidates = [legacy]
+                    if "goalHistory" not in payload["state"]:
+                        candidates.append({k:v for k,v in legacy.items() if k not in ("goalPlanId","goalHistory")})
+                    legacy_retry = any(hmac.compare_digest(receipt["digest"], hashlib.sha256(json.dumps([payload["instance"], payload["revision"], candidate], sort_keys=True, separators=(",", ":")).encode()).hexdigest()) for candidate in candidates)
                 if not hmac.compare_digest(receipt["digest"], digest) and not legacy_retry:
                     return error("Request ID reused with different data", 400)
                 return jsonify(instance=current["instance"], revision=receipt["revision"], state=incoming)
@@ -245,12 +261,14 @@ def create_app(test_config=None):
                 return jsonify(current), 409
             if "goalHistory" not in payload["state"] and (current["state"]["goalHistory"] or current["state"]["goalPlanId"] is not None):
                 return error("Refresh the application before synchronizing goal history", 426)
+            if "notesVersion" not in payload["state"] and (any(e.get("note") for e in current["state"]["entries"]) or any(e.get("note") for e in incoming["entries"])):
+                return error("Refresh the application before synchronizing measurement notes", 426)
             if incoming != current["state"]:
                 goals = incoming["goals"]
                 conn.execute("UPDATE profile SET revision=revision+1,height=?,goal_weight=?,goal_fat=?,goal_waist=?,goal_date=?,goal_plan_id=?,goal_history=? WHERE id=1",
                              (incoming["height"], goals["weight"], goals["fat"], goals["waist"], goals["targetDate"], incoming["goalPlanId"], json.dumps(incoming["goalHistory"], separators=(",", ":"))))
                 conn.execute("DELETE FROM measurement")
-                conn.executemany("INSERT INTO measurement(date,weight,fat,waist) VALUES(:date,:weight,:fat,:waist)", incoming["entries"])
+                conn.executemany("INSERT INTO measurement(date,weight,fat,waist,note) VALUES(:date,:weight,:fat,:waist,:note)", [{**row, "note": row.get("note", "")} for row in incoming["entries"]])
             result = snapshot(conn)
             conn.execute("INSERT INTO sync_receipt VALUES(?,?,?)", (request_id, digest, result["revision"]))
             return jsonify(result)
@@ -275,6 +293,7 @@ def create_app(test_config=None):
     @app.get("/sync.js")
     @app.get("/i18n.js")
     @app.get("/goals.js")
+    @app.get("/insights.js")
     def scripts():
         return send_from_directory(static, request.path[1:], mimetype="application/javascript", max_age=0)
 

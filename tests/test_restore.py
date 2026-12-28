@@ -29,13 +29,13 @@ class RestoreTest(unittest.TestCase):
                            SESSION_COOKIE_SECURE=False)
         self.app = create_app(self.config)
         with closing(sqlite3.connect(self.target)) as conn:
-            conn.execute("INSERT INTO measurement VALUES('2026-12-27',81,24,99)")
+            conn.execute("INSERT INTO measurement(date,weight,fat,waist) VALUES('2026-12-27',81,24,99)")
             conn.execute("UPDATE profile SET revision=7,goal_weight=75")
             conn.execute("INSERT INTO sync_receipt VALUES('request','digest',7)")
             conn.commit()
         copy_database(self.target, self.source)
         with closing(sqlite3.connect(self.target)) as conn:
-            conn.execute("INSERT INTO measurement VALUES('2026-12-28',80,23,98)")
+            conn.execute("INSERT INTO measurement(date,weight,fat,waist) VALUES('2026-12-28',80,23,98)")
             conn.execute("UPDATE profile SET revision=8")
             conn.commit()
 
@@ -71,7 +71,7 @@ class RestoreTest(unittest.TestCase):
                         "import sqlite3,os,sys; c=sqlite3.connect(sys.argv[1]); "
                         "c.execute('PRAGMA journal_mode=WAL'); "
                         "c.execute('PRAGMA wal_autocheckpoint=0'); "
-                        "c.execute(\"INSERT INTO measurement VALUES('2026-12-29',79,23,97)\"); "
+                        "c.execute(\"INSERT INTO measurement(date,weight,fat,waist) VALUES('2026-12-29',79,23,97)\"); "
                         "c.commit(); os._exit(0)", str(self.target)], check=True)
         self.assertTrue(Path(str(self.target)+"-wal").exists())
         count,rescue=restore(self.source,self.target,self.backups)

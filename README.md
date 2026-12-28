@@ -1,4 +1,4 @@
-# Weight & Body Tracker — Flask + SQLite
+# Weight & Body Tracker v1.2 — Flask + SQLite
 
 A single-user, local-first Progressive Web App. The existing dashboard,
 calculations, goals, calendar, charts, dark mode and exports remain intact.
@@ -354,7 +354,7 @@ Set optional weight, body fat and waist goals and a shared target date in Person
 
 ## Language / Taal
 
-Choose English or Nederlands in the header. Both languages use the same local storage, SQLite database and synchronization API. The preference is stored on the current device. One shared page, synchronization script and translation dictionary are cached for offline use. Switching language reloads the shared page. CSV/JSON formats remain unchanged for compatibility. The legacy `/nl.html` URL still opens the shared page in Dutch. Add translations in `static/i18n.js`.
+Choose English or Nederlands in the header. Both languages use the same local storage, SQLite database and synchronization API. The preference is stored on the current device. One shared page, synchronization script and translation dictionary are cached for offline use. Switching language reloads the shared page. CSV formats remain unchanged; JSON backups remain backward-compatible and include new fields. The legacy `/nl.html` URL still opens the shared page in Dutch. Add translations in `static/i18n.js`.
 
 ## v1.1 — Advanced goals
 
@@ -408,7 +408,7 @@ Run the standard automated suite:
 ```bash
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
-for test in goals goal_i18n merge client tracker sw; do
+for test in insights goals goal_i18n merge client tracker sw; do
   node "tests/test_$test.cjs" || exit 1
 done
 ```
@@ -425,3 +425,49 @@ TRACKER_DISPOSABLE_TEST=1 TRACKER_PASSWORD=browser-test-password \
 ```
 
 Use `CHROMIUM_PATH` if you have a separate Chromium executable.
+
+## v1.2 — Body composition, notes, reports and energy estimates
+
+- **Body composition analysis:** choose all time, 30 days or 90 days. The
+  first and latest measurements that contain both weight and body fat are
+  compared, with stacked composition bars and differences in weight, body fat,
+  fat mass and fat-free mass. Body-fat readings are estimates; fat-free mass
+  does not measure muscle mass alone. Missing measurements are never inferred.
+- **Measurement notes:** add, edit or clear an optional note on each
+  measurement (up to 500 UTF-16 code units). Notes appear in the history and
+  weekly report, work offline, and synchronize with their measurement.
+  Concurrent changes to the same date use the existing conflict dialog.
+  Notes are included in JSON exports and SQLite backups; existing measurement
+  CSV schemas stay unchanged. Notes appear in the report text export.
+- **Weekly reports:** select a date to view its Monday–Sunday week. The report
+  displays measured days, averages, available reading counts and differences
+  against the preceding calendar week, with notes and a downloadable
+  localized text report. Body-fat changes use percentage points. Missing
+  averages/differences display a dash. The current week can be incomplete.
+- **Calorie calculator:** estimates resting energy and daily maintenance
+  expenditure using the Mifflin–St Jeor equation for adults ages 19–78 and
+  approximate activity multipliers (1.2, 1.4, 1.6, 1.8). Inputs are optional
+  to use and remain on the device for the current page session; height and
+  weight can be copied from the profile and latest reading. Equation sex
+  coefficient, age and activity are selected by the user. Estimates are
+  rounded to 10 kcal and are not calorie targets, dietary prescriptions or
+  intended for pregnancy, breastfeeding or medical situations.
+  Reference: https://pubmed.ncbi.nlm.nih.gov/2305711/.
+- English and Dutch remain centralized in `static/i18n.js`; calculation
+  helpers are in `static/insights.js`, precached in the v9 PWA shell.
+
+### Upgrade from v1.1
+
+Back up SQLite and export the JSON backup from each device, then rebuild and
+deploy using the same data/backup volumes, secrets and HTTPS origin. SQLite
+automatically adds the `measurement.note` column with an empty default.
+No manual SQL migration is necessary. Old JSON and SQLite backups still work.
+The API advertises `notesVersion: 1` and rejects writes from older clients
+when they could overwrite stored notes. Refresh all devices online to install
+the v9 PWA before editing/synchronizing anything. Do not downgrade the
+application without reviewing the backup and migration implications.
+
+The GitHub Actions container smoke test remains disabled (`if: false`).
+Python and JavaScript regression tests remain enabled, including
+`tests/test_insights.cjs`. The optional Chromium test also covers localized
+reports, the energy calculator, offline notes and synchronization.

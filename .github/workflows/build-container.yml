@@ -38,6 +38,7 @@ jobs:
 
       - name: Run synchronization tests
         run: |
+          node tests/test_insights.cjs
           node tests/test_goals.cjs
           node tests/test_goal_i18n.cjs
           node tests/test_merge.cjs
