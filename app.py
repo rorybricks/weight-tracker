@@ -7,6 +7,7 @@ from tracker.validation import number, validate_state
 from tracker.database import database, initialize
 from tracker.security import register_security
 from tracker.auth import register_auth
+from tracker.passkeys import register_passkeys
 from tracker.sync import register_sync
 from tracker.observability import register_observability
 from tracker.web import register_web
@@ -20,7 +21,8 @@ def create_app(test_config=None):
     db = partial(database, app.config["DB_PATH"])
     register_observability(app, db)
     register_security(app, auth_tag)
-    register_auth(app, db, auth_tag)
+    check_password = register_auth(app, db, auth_tag)
+    register_passkeys(app, db, auth_tag, check_password)
     register_sync(app, db)
     register_web(app)
     return app

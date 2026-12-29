@@ -4,10 +4,16 @@ import time
 from flask import jsonify, session
 from .security import error, json_body
 
+def start_session(auth_tag, handle=None):
+    session.clear()
+    session.permanent = True
+    session["auth"] = auth_tag
+    if handle:
+        session["passkey"] = handle
+
+
 def register_auth(app, database, auth_tag):
-    @app.post("/api/login")
-    def login():
-        data = json_body()
+    def check_password(data):
         supplied = data.get("password") if isinstance(data, dict) else None
         if not isinstance(supplied, str) or len(supplied) > 1024:
             return error("Invalid password", 400)
@@ -26,9 +32,13 @@ def register_auth(app, database, auth_tag):
                 conn.execute("UPDATE login_limit SET failures=?,until=? WHERE id=1", (count, now+60))
                 return error("Incorrect password", 401)
             conn.execute("UPDATE login_limit SET failures=0,until=0 WHERE id=1")
-        session.clear()
-        session.permanent = True
-        session["auth"] = auth_tag
+
+    @app.post("/api/login")
+    def login():
+        failure = check_password(json_body())
+        if failure:
+            return failure
+        start_session(auth_tag)
         return jsonify(ok=True)
 
     @app.post("/api/logout")
@@ -36,3 +46,4 @@ def register_auth(app, database, auth_tag):
         session.clear()
         return jsonify(ok=True)
 
+    return check_password

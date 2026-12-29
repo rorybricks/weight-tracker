@@ -28,7 +28,7 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  await page.waitForFunction(()=>document.querySelector('#syncStatus').textContent.startsWith('Synced'));
  const diagnostics=await page.evaluate(async()=>{const r=await fetch('/api/status');return {status:r.status,data:await r.json(),requestId:r.headers.get('X-Request-ID')};});
  assert.equal(diagnostics.status,200);assert.match(diagnostics.data.version,/^\d+\.\d+\.\d+$/);assert.equal(diagnostics.data.database,'ready');assert.match(diagnostics.requestId,/^[a-f0-9]{32}$/);
- await page.locator('.diagnostics summary').click();await page.locator('#diagnosticsRefresh').click();
+ await page.locator('.diagnostics:has(#diagnosticsRefresh) summary').click();await page.locator('#diagnosticsRefresh').click();
  await page.waitForFunction(()=>document.querySelector('#diagnosticsResult').textContent.includes('Database readiness'));
  assert.ok((await page.locator('#diagnosticsResult').innerText()).includes(diagnostics.data.version));
  assert.ok((await page.locator('.app-credit').innerText()).startsWith('v'+diagnostics.data.version+' ·'));
@@ -139,7 +139,7 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  assert.equal(await page.locator('#panel-calendar').isVisible(),true);
  const entry=await page.evaluate(()=>JSON.parse(localStorage.getItem('weightBodyTracker.v1')).entries.find(e=>e.note==='Wandeling <test> 🌷'));
  assert.equal(entry.weight,79.7);
- await page.locator('.diagnostics summary').click();await page.locator('#diagnosticsRefresh').click();
+ await page.locator('.diagnostics:has(#diagnosticsRefresh) summary').click();await page.locator('#diagnosticsRefresh').click();
  await page.waitForFunction(()=>/Offline · serverdiagnostiek niet beschikbaar|Serverdiagnostiek kon niet worden opgehaald/.test(document.querySelector('#diagnosticsResult').textContent));
  // v1.5: localized multi-metric charts, custom dates and all three offline PDF periods.
  const dateOffset=async n=>page.evaluate(n=>{const d=new Date();d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');},n);

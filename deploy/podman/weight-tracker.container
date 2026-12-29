@@ -13,6 +13,8 @@ Volume=weight-tracker-data:/data:Z,U
 Volume=weight-tracker-backups:/backups:Z,U
 Secret=weight-tracker-password,type=mount,uid=10001,gid=10001,mode=0400
 Secret=weight-tracker-session,type=mount,uid=10001,gid=10001,mode=0400
+# Optional passkeys. Replace with your public HTTPS origin before enabling.
+# Environment=TRACKER_ORIGIN=https://weight.example.nl
 Environment=TRACKER_PASSWORD_FILE=/run/secrets/weight-tracker-password
 Environment=TRACKER_SECRET_FILE=/run/secrets/weight-tracker-session
 # For a private GHCR image, set the authfile label and service environment

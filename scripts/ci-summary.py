@@ -14,7 +14,7 @@ phases = {
     "build": "Container build",
     "packaged": "Container regression tests",
     "smoke": "Container smoke tests",
-    "browser": "Chromium · desktop, tablet and mobile",
+    "browser": "Chromium · passkeys, desktop, tablet and mobile",
     "scan": "Trivy · fixable High and Critical vulnerabilities",
 }
 labels = {"success": "PASS", "failure": "FAIL", "skipped": "SKIP", "cancelled": "CANCELLED"}

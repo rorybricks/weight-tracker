@@ -52,6 +52,11 @@ def _initialize_locked(path):
               date TEXT PRIMARY KEY, weight REAL NOT NULL, fat REAL, waist REAL);
             CREATE TABLE IF NOT EXISTS sync_receipt (
               request_id TEXT PRIMARY KEY, digest TEXT NOT NULL, revision INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS passkey (
+              handle TEXT PRIMARY KEY, credential BLOB UNIQUE NOT NULL, public_key BLOB NOT NULL,
+              counter INTEGER NOT NULL, label TEXT NOT NULL, scope TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS used_challenge (
+              challenge TEXT PRIMARY KEY, expires INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS login_limit (
               id INTEGER PRIMARY KEY CHECK(id=1), failures INTEGER NOT NULL, until REAL NOT NULL);
         """)

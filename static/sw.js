@@ -21,6 +21,7 @@ const ASSETS = [
   url('styles.css'),
   url('manifest.webmanifest'),
   url('sync.js'),
+  url('passkeys.js'),
   url('diagnostics.js'),
   url('advanced.js'),
   url('advanced-ui.js'),
