@@ -94,6 +94,7 @@ $('pdfDownload').onclick=()=>{
    const p=A15.trends(state.entries,'weight',ranges.a.from,ranges.a.to,7);
    const title=t({week:'Week report',month:'Month report',year:'Year report'}[kind]);
    const report={title:'Weight Tracker · '+title,period:fmtDate(r.first.from)+' – '+fmtDate(r.first.to),comparison:t('Compared with')+': '+fmtDate(r.second.from)+' – '+fmtDate(r.second.to),
+     indicators:typeof indicatorReport==='function'?indicatorReport(r.first):null,
      coverage:t('Recorded days')+': '+coverage(r.first),previousCoverage:t('Previous full period')+': '+coverage(r.second),
      headers:[t('Measurement'),t('Current period'),t('Previous period'),t('Difference')],
      rows:A15.keys.map(k=>[t(advancedNames[k]),advValue(r.first.metrics[k].average,k),advValue(r.second.metrics[k].average,k),advValue(r.changes[k],k,true)]),

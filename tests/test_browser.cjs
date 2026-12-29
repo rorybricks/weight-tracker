@@ -44,6 +44,24 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  await page.reload();await page.waitForFunction(()=>document.querySelectorAll('.goal-chart').length===2);
  assert.equal(await page.locator('.goal-ring').count(),2);
  assert.equal(await page.locator('#heatmap .logged').count(),5);
+ assert.equal(await page.locator('#indicatorBody').isVisible(),false);
+ await page.check('#indicatorEnabled');
+ assert.match(await page.innerText('#indicator-fat'),/Choose a body fat reference/);
+ assert.match(await page.innerText('#indicator-ratio'),/No readings yet/);
+ await page.selectOption('#indicatorSex','male');
+ await page.fill('#indicatorAge','68');
+ await page.locator('#indicatorAge').blur();
+ assert.match(await page.innerText('#indicatorAdvice'),/65 or older/);
+ assert.match(await page.innerText('#indicator-fat'),/Average/);
+ assert.match(await page.innerText('#indicator-fat'),/-2 pp/);
+ await page.click('#indicator-bmi details:last-child summary');
+ assert.match(await page.innerText('#indicator-bmi'),/Overweight → Healthy weight/);
+ await page.click('[data-metric="bmi"]');
+ assert.match(await page.innerText('#indicatorLegend'),/Overweight/);
+ await page.uncheck('#indicatorEnabled');
+ assert.equal(await page.isVisible('#indicatorLegend'),false);
+ await page.check('#indicatorEnabled');
+ await page.click('[data-metric="weight"]');
  for(const [width,height] of [[1440,900],[768,1024],[390,844]]){
    await page.setViewportSize({width,height});
    await page.locator('.layout-editor summary').click();
@@ -64,7 +82,7 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
    await page.locator('#compare-week').click();
    await page.locator('#compare-month').click();
    assert.equal(await page.locator('#advAFrom').inputValue(),end.slice(0,7)+'-01');
-   assert.ok(await page.evaluate(()=>['#heatmap','#chartTools','#dashboardCards'].every(s=>{
+   assert.ok(await page.evaluate(()=>['#heatmap','#chartTools','#dashboardCards','#indicatorCards','#indicator-ratio'].every(s=>{
      const r=document.querySelector(s).getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1;
    })), 'Dashboard overflow at '+width);
    console.log('PASS: dashboard at '+width+'px');
@@ -90,6 +108,8 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  await context.setOffline(true);
  await page.locator('#languageSelect').selectOption('nl');await page.waitForFunction(()=>document.documentElement.lang==='nl');
  await page.waitForFunction(()=>document.querySelectorAll('.goal-chart').length===2);
+ assert.equal(await page.inputValue('#indicatorAge'),'68');
+ assert.match(await page.innerText('#indicator-fat'),/Gemiddelde/);
  assert.match(await page.locator('#goalProgress').innerText(),/Geschatte datum/);
  assert.equal(await page.locator('#goalWeight').inputValue(),'76');
  assert.match(await page.locator('#compositionResult').innerText(),/Gecombineerde metingen: 5/);
@@ -152,11 +172,18 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  await page.locator('#range').selectOption('custom');await page.locator('#chartFrom').fill(start);await page.locator('#chartTo').fill(today);
  await page.locator('#aggregation').selectOption('rolling30');
  assert.match(await page.locator('#chartLabel').innerText(),/30 dagen/);
+ assert.equal(await page.isChecked('#indicatorEnabled'),false);
+ assert.equal(await page.evaluate(()=>indicatorReport({from:'2000-01-01',to:'2100-01-01'})),null);
+ await page.check('#indicatorEnabled');
+ await page.selectOption('#indicatorSex','female');
+ assert.match(await page.innerText('#indicator-fat'),/Fitness/);
  for(const kind of ['week','month','year']){
    await page.locator('#pdfKind').selectOption(kind);
    const promise=page.waitForEvent('download');await page.locator('#pdfDownload').click();const pdf=await promise;
    assert.match(pdf.suggestedFilename(),/weight-tracker-.*\.pdf$/);
    const bytes=await require('node:fs/promises').readFile(await pdf.path());assert.equal(bytes.subarray(0,8).toString(),'%PDF-1.4');assert.match(bytes.toString('latin1'),/%%EOF/);
+   assert.ok(bytes.includes(Buffer.from('Indicatoren voor volwassenen').toString('hex')));
+   assert.ok(bytes.includes(Buffer.from('Fitness').toString('hex')));
    if(process.env.TRACKER_PDF_TEST_DIR)await require('node:fs/promises').writeFile(require('node:path').join(process.env.TRACKER_PDF_TEST_DIR,kind+'.pdf'),bytes);
  }
  // Preview duplicate and new rows; no server or database mutation until Apply.
@@ -170,6 +197,13 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  assert.match(await page.locator('#history').innerText(),/CSV-notitie, test/);
  assert.match(await page.locator('#qualityResult').innerText(),/Controleer deze metingen/);
  assert.equal(await page.locator('#advancedTrends svg').count(),3);
+ assert.match(await page.innerText('#indicator-ratio'),/Verhoogde hoeveelheid buikvet/);
+ await page.click('[data-metric="ratio"]');
+ assert.match(await page.innerText('#indicatorLegend'),/Verhoogde hoeveelheid buikvet/);
+ const indicatorRows=await page.evaluate(([from,to])=>indicatorReport({from,to}).rows,[yesterday,today]);
+ assert.equal(indicatorRows.length,3);
+ assert.equal(indicatorRows[2][4],'Verhoogde hoeveelheid buikvet');
+ console.log('PASS: adult indicator cards, range shading, category history and localized PDF reports.');
  await context.setOffline(false);await page.locator('#syncNow').click();
  await page.waitForFunction(async()=>{const r=await fetch('/api/sync');return r.ok&&(await r.json()).state.entries.some(e=>e.note==='CSV-notitie, test');});
  // Delete synchronizes; recovery persists through an offline reload and re-syncs as a normal new record.

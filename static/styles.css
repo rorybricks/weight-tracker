@@ -64,3 +64,33 @@ background:radial-gradient(closest-side,var(--paper) 78%,transparent 80%),conic-
 #passkeyList {margin-top:12px;font-size:14px}
 .key-row {display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere;padding:8px 0;border-bottom:1px solid var(--line)}
 .key-row button {flex-shrink:0}
+
+/* Adult reference ranges */
+.indicators{margin-bottom:20px}
+.indicator-head,.indicator-settings,.indicator-reading,#indicatorLegend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.indicator-head,.indicator-reading{justify-content:space-between}
+.indicator-head h2,.indicator-settings .help{margin:0}
+.indicator-head label{display:flex;gap:8px;align-items:center;cursor:pointer;margin:0}
+.indicator-head input{width:17px;height:17px;accent-color:var(--accent)}
+.indicator-settings{margin:16px 0;align-items:end}
+.indicator-settings label{margin:0;display:grid;gap:4px}
+.indicator-settings .help{flex:1 1 200px;align-self:center}
+#indicatorAge{width:110px}
+#indicatorCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.indicator-card{border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.indicator-card h3{margin:0 0 6px;font-size:15px}
+.indicator-reading{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.indicator-reading strong{font-size:26px;color:var(--ink);letter-spacing:-.04em}
+.indicator-label{font-size:14px;font-weight:600}
+.indicator-scale{display:flex;height:8px;margin:15px 0;position:relative}
+.indicator-scale span:first-child{border-radius:8px 0 0 8px}
+.indicator-scale span:last-of-type{border-radius:0 8px 8px 0}
+.indicator-scale i{position:absolute;top:-5px;width:5px;height:18px;border-radius:4px;background:var(--ink);box-shadow:0 0 0 2px var(--paper);transform:translateX(-50%)}
+.indicator-card details{font-size:13px;margin-top:8px}
+.indicator-card summary{cursor:pointer;color:var(--accent);font-weight:600}
+.indicator-card ol{max-height:180px;overflow:auto;padding-left:22px}
+.indicator-band{border-inline-start:5px solid;padding-inline-start:7px;margin:6px 0;font-size:12px}
+#indicatorLegend{gap:4px 14px;justify-content:center}
+#indicatorLegend[hidden]{display:none}
+#indicatorAdvice{margin-bottom:0}
+@media(max-width:850px){#indicatorCards{grid-template-columns:1fr}.indicator-settings{gap:8px}.indicator-settings label{max-width:100%}}

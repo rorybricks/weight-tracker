@@ -58,6 +58,30 @@
 <div class="card" id="stat-leanMass"><div class="stat-label"><span data-i18n="Fat-free mass">Fat-free mass </span><i class="metric-dot" style="background:#388784"></i></div><div class="stat-value"><span id="leanMassValue">—</span><span class="unit" id="unit-leanMass">kg</span></div><div class="comparison" id="leanMassChange"><span data-i18n="No entries yet">No entries yet</span></div><div class="rolling-label" id="leanMassRolling">7-day avg: —</div><div class="period-change" id="leanMassWeekChange">This week vs last: —</div></div>
 <div class="card" id="stat-ratio"><div class="stat-label"><span data-i18n="Waist-to-height ratio">Waist-to-height ratio </span><i class="metric-dot" style="background:#5b8cbd"></i></div><div class="stat-value" id="ratioValue">—</div><div class="comparison" id="ratioChange"><span data-i18n="No entries yet">No entries yet</span></div><div class="rolling-label" id="ratioRolling">7-day avg: —</div><div class="period-change" id="ratioWeekChange">This week vs last: —</div></div>
 </section>
+<section class="card indicators" id="indicators">
+  <div class="indicator-head">
+    <h2 data-i18n="Body composition and health indicators">Body composition and health indicators</h2>
+    <label><input id="indicatorEnabled" type="checkbox"> <span data-i18n="Show adult ranges (18+)">Show adult ranges (18+)</span></label>
+  </div>
+  <p id="indicatorWarning" hidden role="alert" data-i18n="Ranges turned off. Enter an adult age from 18 to 120 or leave it blank.">Ranges turned off. Enter an adult age from 18 to 120 or leave it blank.</p>
+  <div id="indicatorBody" hidden>
+    <div class="indicator-settings">
+      <label><span data-i18n="Body fat reference">Body fat reference</span>
+        <select id="indicatorSex">
+          <option value="" data-i18n="No reference">No reference</option>
+          <option value="female" data-i18n="Female">Female</option>
+          <option value="male" data-i18n="Male">Male</option>
+        </select>
+      </label>
+      <label><span data-i18n="Age (optional)">Age (optional)</span>
+        <input id="indicatorAge" type="number" step="1" min="18" max="120" placeholder="18–120">
+      </label>
+      <p class="help" data-i18n="These settings stay on this device and also apply to charts and PDFs.">These settings stay on this device and also apply to charts and PDFs.</p>
+    </div>
+    <div id="indicatorCards"></div>
+    <p class="help" id="indicatorAdvice"></p>
+  </div>
+</section>
 <section class="card activity" id="activity" hidden>
 <div><h2 data-i18n="Recording consistency">Recording consistency</h2><p id="activityCount"></p>
 <div id="achievements"></div></div>
@@ -67,7 +91,7 @@
 <div class="card" id="panel-chart"><div class="chart-head"><div><h2><span data-i18n="Progress">Progress</span></h2><p class="subtitle"><span data-i18n="Measurements over time">Measurements over time</span></p></div><div aria-label="Chart measurement" class="tabs" data-i18n-aria-label="Chart measurement" role="group"><button aria-pressed="true" data-metric="weight" type="button"><span data-i18n="Weight">Weight</span></button><button aria-pressed="false" data-metric="bmi" type="button">BMI</button><button aria-pressed="false" data-metric="fat" type="button"><span data-i18n="Body fat">Body fat</span></button><button aria-pressed="false" data-metric="waist" type="button"><span data-i18n="Waist">Waist</span></button><button aria-pressed="false" data-metric="fatMass" type="button"><span data-i18n="Fat mass">Fat mass</span></button><button aria-pressed="false" data-metric="leanMass" type="button"><span data-i18n="Fat-free mass">Fat-free mass</span></button><button aria-pressed="false" data-metric="ratio" type="button"><span data-i18n="Waist / height">Waist / height</span></button></div></div>
 <div class="chart-tools"><div class="chart-legend"><i id="legendDot"></i><span id="chartLabel"><span data-unit-label="Weight (kg)" data-i18n="Weight (kg)">Weight (kg)</span></span></div><div class="chart-selects"><select aria-label="Chart aggregation" data-i18n-aria-label="Chart aggregation" id="aggregation"><option data-i18n="Daily entries" value="daily">Daily entries</option><option data-i18n="Weekly averages" value="weekly">Weekly averages</option><option data-i18n="7-day rolling avg" value="rolling">7-day rolling avg</option><option data-i18n="14-day rolling avg" value="rolling14">14-day rolling avg</option><option data-i18n="30-day rolling avg" value="rolling30">30-day rolling avg</option><option data-i18n="90-day rolling avg" value="rolling90">90-day rolling avg</option><option data-i18n="Monthly averages" value="monthly">Monthly averages</option></select><select aria-label="Chart date range" data-i18n-aria-label="Chart date range" id="range"><option data-i18n="All time" value="all">All time</option><option data-i18n="Last 30 days" value="30">Last 30 days</option><option data-i18n="Last 90 days" value="90">Last 90 days</option><option data-i18n="Last year" value="365">Last year</option><option value="custom" data-i18n="Custom range">Custom range</option></select></div></div>
 <div id="customRangeFields" class="advanced-date-grid" hidden><div><label for="chartFrom"><span data-i18n="Start date">Start date</span></label><input type="date" id="chartFrom" required></div><div><label for="chartTo"><span data-i18n="End date">End date</span></label><input type="date" id="chartTo" required></div></div><p id="customRangeMessage" class="help" role="status"></p><div class="canvas-wrap" id="canvasWrap"><canvas aria-describedby="chartInstruction" aria-label="Measurement trend chart" data-i18n-aria-label="Measurement trend chart" id="chart" role="img" tabindex="0"></canvas><div class="chart-crosshair" hidden="" id="chartCrosshair"></div><div class="chart-point" hidden="" id="chartPoint"></div><div class="chart-tooltip" hidden="" id="chartTooltip" role="status"><strong id="tipDate"></strong><span id="tipValue"></span><div id="tipCount"></div></div><div class="empty-chart" id="emptyChart"><strong><span data-i18n="No measurements yet">No measurements yet</span></strong><span><span data-i18n="Add an entry to start tracking.">Add an entry to start tracking.</span></span></div></div>
-<div class="goal-legend" hidden="" id="goalLegend"><i></i><span id="goalLegendText"></span></div><div class="view-tools" id="chartTools"></div><div class="chart-caption" id="chartCaption"><span data-i18n="Measurements will appear here.">Measurements will appear here.</span></div><p class="chart-instruction" id="chartInstruction"><span data-i18n="Hover, tap or use the arrow keys on the chart to see values.">Hover, tap or use the arrow keys on the chart to see values.</span></p></div>
+<div class="goal-legend" hidden="" id="goalLegend"><i></i><span id="goalLegendText"></span></div><div class="view-tools" id="chartTools"></div><div id="indicatorLegend" hidden></div><div class="chart-caption" id="chartCaption"><span data-i18n="Measurements will appear here.">Measurements will appear here.</span></div><p class="chart-instruction" id="chartInstruction"><span data-i18n="Hover, tap or use the arrow keys on the chart to see values.">Hover, tap or use the arrow keys on the chart to see values.</span></p></div>
 <div class="card"><h2 id="formTitle"><span data-i18n="Log measurement">Log measurement</span></h2><p class="subtitle"><span data-i18n="Add your latest body measurements.">Add your latest body measurements.</span></p><form class="entry-form" id="entryForm">
 <div><label for="entryDate"><span data-i18n="Date">Date</span></label><input id="entryDate" required="" type="date"/></div>
 <div><label for="entryWeight"><span data-i18n="Weight">Weight</span></label><div class="field"><input id="entryWeight" max="700" min="1" placeholder="82.5" required="" step="0.1" type="number"/><span class="suffix" id="unit-entryWeight">kg</span></div></div>
@@ -110,6 +134,7 @@
 <script src="./tracker-views.js"></script>
 <script src="./tracker-chart.js"></script>
 <script src="./advanced-ui.js"></script>
+<script src="./indicators.js"></script>
 <script src="./dashboard.js"></script>
 <script src="./tracker.js"></script>
 <script src="./pwa.js"></script>

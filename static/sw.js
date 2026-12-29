@@ -16,6 +16,7 @@ const ASSETS = [
   url('tracker-views.js'),
   url('tracker-chart.js'),
   url('tracker.js'),
+  url('indicators.js'),
   url('dashboard.js'),
   url('pwa.js'),
   url('styles.css'),

@@ -30,7 +30,15 @@ const TrackerPdf=(()=>{
     else{const x=px(points[0]),y=py(points[0]);cmds+='0.06 0.42 0.35 rg '+(x-2)+' '+(y-2)+' 4 4 re f 0.09 0.18 0.17 rg\n';}
     text(60,220,report.fromLabel,9);text(470,220,report.toLabel,9);
   }else text(42,403,report.noData,11);
-  text(42,171,report.footnote,10);text(42,150,report.generated,9);
+  if(report.indicators){
+    text(42,194,report.indicators.title,11,true);
+    [report.indicators.headers,...report.indicators.rows].forEach((row,i)=>{
+      const y=177-i*15;
+      row.forEach((value,j)=>text([42,156,215,275,415][j],y,value,8,i===0||j===0));
+    });
+    text(42,117,report.indicators.note,9);
+  }
+  text(42,87,report.footnote,10);text(42,66,report.generated,9);
   const objects=[
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',

@@ -22,7 +22,23 @@ try{const saved=localStorage.getItem('weightBodyTracker.theme');if(['system','li
 function applyTheme(preference,save=false){themePreference=preference;darkTheme=preference==='dark'||(preference==='system'&&!!themeMedia?.matches);if(document.documentElement)document.documentElement.dataset.theme=darkTheme?'dark':'light';const meta=document.querySelector?.('meta[name="theme-color"]');if(meta)meta.setAttribute('content',darkTheme?'#122320':'#106b59');$('themeSelect').value=preference;if(save){try{localStorage.setItem('weightBodyTracker.theme',preference);}catch(e){}}draw();if(typeof renderAdvanced==='function')renderAdvanced();}
 $('themeSelect').addEventListener('change',()=>applyTheme($('themeSelect').value,true));
 if(themeMedia){const update=()=>{if(themePreference==='system')applyTheme('system');};if(themeMedia.addEventListener)themeMedia.addEventListener('change',update);else if(themeMedia.addListener)themeMedia.addListener(update);}
+function drawIndicatorBands(ctx,zones,low,high,left,right,yp){
+ const legend=$('indicatorLegend');
+ legend.replaceChildren();
+ ctx.save();
+ for(const zone of zones){
+   const from=Math.max(low,zone.from),to=Math.min(high,zone.to);
+   if(from>=to)continue;
+   ctx.fillStyle=zone.color+(darkTheme?'40':'25');
+   ctx.fillRect(left,yp(to),right-left,yp(from)-yp(to));
+   const item=goalText(legend,'span',indicatorBandText(zone,metric),'indicator-band');
+   item.style.borderColor=zone.color;
+ }
+ ctx.restore();
+ legend.hidden=!legend.childElementCount;
+}
 function draw(){
+ if(typeof Indicators!=='undefined')$('indicatorLegend').hidden=true;
  hideTooltip();chartData=[];const canvas=$('chart'),rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height;if(w<1||h<1)return;const dpr=window.devicePixelRatio||1;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);const base=config[metric],darkColors={weight:'#69cdb1',bmi:'#8ec4ef',fat:'#c3a5e8',waist:'#e8b17a',fatMass:'#ee9bb1',leanMass:'#83d5cf',ratio:'#9cc9f1'},c={...base,color:darkTheme?darkColors[metric]:base.color};$('chartLabel').textContent=c.label;$('legendDot').style.background=c.color;
  const aggregation=$('aggregation').value,weekly=aggregation==='weekly',rolling=['rolling','rolling14','rolling30','rolling90'].includes(aggregation),rollingDays=aggregation==='rolling'?7:Number(aggregation.slice(7)),monthly=aggregation==='monthly',period=weekly||monthly;const valueOf=e=>period||rolling?e[metric]:getValue(e,metric);const range=$('range').value,custom=range==='custom',from=$('chartFrom').value,to=$('chartTo').value,validCustom=validDate(from)&&validDate(to)&&from<=to;
  $('customRangeFields').hidden=!custom;$('customRangeMessage').textContent=custom&&!validCustom?t('Select valid start and end dates.'):'';
@@ -33,6 +49,8 @@ function draw(){
  const empty=$('emptyChart');empty.hidden=data.length>0;
  if(!data.length){empty.querySelector('strong').textContent=state.entries.length?t("No data in this view"):t("No measurements yet");empty.querySelector('span').textContent=state.entries.length?t("Choose another date range or add a measurement."):t("Add an entry to start tracking.");$('chartCaption').textContent=t("No data to display.");canvas.setAttribute('aria-label',c.label+t(": no data"));return;}
  const vals=data.map(valueOf),bounds=goal===null?vals:[...vals,goal],vmin=Math.min(...bounds),vmax=Math.max(...bounds);let padding=Math.max((vmax-vmin)*.18,metric==='ratio'?0.015:metric==='weight'?0.5:0.3);let low=Math.max(0,vmin-padding),high=vmax+padding;const left=49,right=w-15,top=15,bottom=h-37;const timestamp=e=>Date.parse(e.date+'T00:00:00Z'),start=timestamp(data[0]),end=timestamp(data.at(-1));const xp=e=>start===end?(left+right)/2:left+(timestamp(e)-start)/(end-start)*(right-left);const yp=v=>bottom-(v-low)/(high-low)*(bottom-top);
+ if(typeof Indicators!=='undefined' && preferences.indicators.enabled)
+   drawIndicatorBands(ctx,Indicators.bands(metric,preferences.indicators),low,high,left,right,yp);
  ctx.font='11px system-ui';ctx.textBaseline='middle';ctx.fillStyle=darkTheme?'#a9bfba':'#607574';ctx.strokeStyle=darkTheme?'#364c47':'#e1ebe7';ctx.lineWidth=1;for(let i=0;i<=4;i++){const y=top+(bottom-top)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();ctx.textAlign='right';ctx.fillText(displayMetric(high-(high-low)*i/4,metric),left-9,y);}
  const points=data.map((e,i)=>[xp(e),yp(vals[i])]);chartTop=top;chartBottom=bottom;
  chartData=data.map((e,i)=>({x:points[i][0],y:points[i][1],value:vals[i],metric,metricLabel:c.label,color:c.color,label:weekly?fmtDate(e.date)+' – '+fmtDate(e.end):monthly?fmtMonth(e.date):rolling?fmtDate(addDays(e.date,1-rollingDays))+' – '+fmtDate(e.date):fmtDate(e.date),count:period||rolling?(['fat','fatMass','leanMass'].includes(metric)?e.fatCount:['waist','ratio'].includes(metric)?e.waistCount:e.count):null}));
