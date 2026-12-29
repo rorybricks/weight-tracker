@@ -38,7 +38,7 @@ function renderMonthly(){
  for(const row of rows){const tr=document.createElement('tr');const date=document.createElement('td');date.textContent=fmtMonth(row.date);if(row.date===monthStart(localDate())){const tag=document.createElement('span');tag.className='weekly-current';tag.textContent=t("Current month");date.append(tag);}tr.append(date);
  for(const value of [...metricKeys.map(m=>displayMetric(row[m],m)),row.count+' / '+Number(row.end.slice(-2)),String(row.fatCount),String(row.waistCount)]){const td=document.createElement('td');td.textContent=value;tr.append(td);}body.append(tr);}
 }
-const config={weight:{label:t("Weight (kg)"),color:'#106b59',unit:' kg'},bmi:{label:'BMI',color:'#417d9f',unit:''},fat:{label:t("Body fat (%)"),color:'#8b6bad',unit:' pp'},waist:{label:t("Waist (cm)"),color:'#b57940',unit:' cm'},fatMass:{label:t("Fat mass (kg)"),color:'#b65770',unit:' kg'},leanMass:{label:t("Fat-free mass (kg)"),color:'#388784',unit:' kg'},ratio:{label:t("Waist-to-height ratio"),color:'#5b8cbd',unit:''}};
+const config={weight:{label:t("Weight (kg)"),color:'#106b59',unit:' kg'},bmi:{label:t('BMI'),color:'#417d9f',unit:''},fat:{label:t("Body fat (%)"),color:'#8b6bad',unit:' pp'},waist:{label:t("Waist (cm)"),color:'#b57940',unit:' cm'},fatMass:{label:t("Fat mass (kg)"),color:'#b65770',unit:' kg'},leanMass:{label:t("Fat-free mass (kg)"),color:'#388784',unit:' kg'},ratio:{label:t("Waist-to-height ratio"),color:'#5b8cbd',unit:''}};
 function format(v){return v===null||v===undefined?'—':v.toFixed(1);}
 function formatMetric(v,m){return v==null?'—':v.toFixed(m==='ratio'?3:1);}
 function message(el,msg,error=false){el.textContent=msg;el.classList.toggle('error',error);}

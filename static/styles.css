@@ -94,3 +94,8 @@ background:radial-gradient(closest-side,var(--paper) 78%,transparent 80%),conic-
 #indicatorLegend[hidden]{display:none}
 #indicatorAdvice{margin-bottom:0}
 @media(max-width:850px){#indicatorCards{grid-template-columns:1fr}.indicator-settings{gap:8px}.indicator-settings label{max-width:100%}}
+
+/* Allow longer translated labels to wrap on narrow screens. */
+.stat-label{white-space:normal;overflow-wrap:anywhere}
+.header-actions select{max-width:100%}
+.indicator-settings label,.indicator-head label,.indicator-settings select{min-width:0;max-width:100%}

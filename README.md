@@ -1,10 +1,19 @@
-# Weight & Body Tracker v1.9.0 — Flask + SQLite
+# Weight & Body Tracker v1.9.1 — Flask + SQLite
 
 A single-user, local-first Progressive Web App. The existing dashboard,
 calculations, goals, calendar, charts, dark mode and exports remain intact.
 Flask serves the frontend and a same-origin API; Gunicorn runs the HTTP server;
 SQLite stores the shared profile, goals and one measurement per calendar date.
 No separate database container, CDN, or cloud account is required.
+
+## v1.9.1 German, Spanish, French and Portuguese
+
+Select **Deutsch**, **Español**, **Français** or **Português (Portugal)** in
+the header. The app uses regional formats for dates and localized report
+values for Germany, Spain, France and Portugal. Language selection stays on
+this device. Save edits before switching because the page reloads. Refresh
+online once after upgrading to cache the updated interface for offline use.
+The CSV column names, backups and synchronization format are unchanged.
 
 ## v1.9.0 Chinese language support
 
@@ -412,7 +421,7 @@ scanner digest in the workflow when upgrading Trivy.
 
 Only the publish job on main receives package write access. It loads both
 tested images from one-day artifacts and publishes a multi-platform index
-under `sha-<commit>`, `v1.9.0`, `1.9` and `latest` on GHCR. Version tags move on subsequent builds
+under `sha-<commit>`, `v1.9.1`, `1.9` and `latest` on GHCR. Version tags move on subsequent builds
 of the same version. Pin a registry digest for an immutable deployment.
 
 For each release set `VERSION` in `tracker/__init__.py` to a stable
@@ -738,7 +747,7 @@ Set optional weight, body fat and waist goals and a shared target date in Person
 
 ## Language / Taal
 
-Choose English, Nederlands, 普通话（简体） or 廣東話（繁體） in the header. All four languages use the same local storage, SQLite database and synchronization API. The preference is stored on the current device. One shared page, synchronization script and translation dictionary are cached for offline use. Switching language reloads the shared page. CSV formats remain unchanged; JSON backups remain backward-compatible and include new fields. The legacy `/nl.html` URL still opens the shared page in Dutch. Add translations in `static/i18n.js`.
+Choose English, Nederlands, Deutsch, Español, Français, Português (Portugal), 普通话（简体） or 廣東話（繁體） in the header. All eight languages use the same local storage, SQLite database and synchronization API. The preference is stored on the current device. One shared page, synchronization script and translation dictionary are cached for offline use. Switching language reloads the shared page. CSV formats remain unchanged; JSON backups remain backward-compatible and include new fields. The legacy `/nl.html` URL still opens the shared page in Dutch. Add translations in `static/i18n.js`.
 
 ## v1.1 — Advanced goals
 
@@ -767,7 +776,7 @@ for each configured metric (weight, body fat and waist).
 - Expand Goal history to view previous target configurations and baselines.
   History includes cleared plans and distinguishes the current plan; it does not
   store retrospective attainment dates. The history is capped at 1,000 records.
-- All four languages use the same HTML, logic and centralized i18n dictionary.
+- All eight languages use the same HTML, logic and centralized i18n dictionary.
   JSON exports include the goal history; CSV exports keep their previous format.
 - Offline changes and goal history use the same snapshot sync protocol. A
   conflicting active plan is resolved as a unit, while different history records
