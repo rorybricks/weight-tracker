@@ -10,7 +10,7 @@ const ctx=vm.createContext({self,caches,URL,Request,Response,fetch:async()=>{if(
 vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../static/sw.js'),'utf8'),ctx);
 async function lifecycle(name){let wait;events[name]({waitUntil:p=>wait=p});await wait;}
 async function request(path,method='GET'){let promise;events.fetch({request:new Request(new URL(path,scope),{method}),respondWith:p=>promise=p});return promise?await promise:null;}
-await lifecycle('install');assert.equal(skipped,true);assert.equal(cacheNames.get('weight-tracker-pwa:'+scope+':v12').size,21);
+await lifecycle('install');assert.equal(skipped,true);assert.equal(cacheNames.get('weight-tracker-pwa:'+scope+':v13').size,21);
 await lifecycle('activate');assert.equal(claimed,true);assert.equal(cacheNames.has(old),false);assert.equal(cacheNames.has(other),true);
 assert.equal(await (await request('/')).text(),'first app');
 html='updated HTML';assert.equal(await (await request('/')).text(),'updated HTML');

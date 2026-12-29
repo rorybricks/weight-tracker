@@ -992,7 +992,7 @@ and use the shared English/Dutch translation dictionary (`static/i18n.js`).
 The new dashboard panels can be hidden using Personalization. Existing chart
 preferences, units, notes, goals, sync protocol, SQLite schema, daily database
 backup and restore commands remain compatible. The existing text weekly
-report, JSON backups and CSV exports are retained. The PWA asset cache is v12.
+report, JSON backups and CSV exports are retained. The PWA asset cache is v13.
 
 ### Upgrade from v1.4
 

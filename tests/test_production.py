@@ -45,6 +45,7 @@ class ProductionTest(unittest.TestCase):
         self.assertIn("camera=()", resp.headers["Permissions-Policy"])
         self.assertNotIn("Strict-Transport-Security", resp.headers)
         text = resp.get_data(as_text=True)
+        self.assertIn(f"v{VERSION} · © 2026 Rory Schellekens", text)
         for tag in re.findall(r"<script[^>]*>", text):
             self.assertIn("src=", tag)
         self.assertNotIn("<style>", text)

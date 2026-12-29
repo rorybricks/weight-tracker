@@ -2,7 +2,7 @@
 
 const SCOPE = self.registration.scope;
 const PREFIX = 'weight-tracker-pwa:' + SCOPE + ':';
-const CACHE = PREFIX + 'v12';
+const CACHE = PREFIX + 'v13';
 const url = path => new URL(path, SCOPE).href;
 const PAGE = url('index.html');
 const ROOT = url('./');
