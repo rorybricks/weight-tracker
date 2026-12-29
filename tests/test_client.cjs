@@ -4,7 +4,7 @@ const M=require('../static/sync.js');
 const script=fs.readFileSync(path.join(__dirname,'../static/sync.js'),'utf8');
 const clone=v=>JSON.parse(JSON.stringify(v));
 let server={instance:'test-instance',revision:0,state:M.initial()};
-const receipts=new Map();let loseResponse=false;
+const receipts=new Map();let loseResponse=false,maintenance=false,pauseNextWrite=false;
 function device(saved=null,online=true){
   const events={},els=new Map(),storage={value:saved};
   const get=id=>{if(!els.has(id))els.set(id,{value:'',textContent:'',hidden:false,disabled:false,children:[],
@@ -25,12 +25,13 @@ function device(saved=null,online=true){
       if(url.endsWith('/login')){signedIn=true;json={ok:true};}
       else if(url.endsWith('/logout')){signedIn=false;json={ok:true};}
       else if(!signedIn){status=401;json={error:'sign in'};}
+      else if(opts.method==='PUT'&&(maintenance||pauseNextWrite)){maintenance=true;pauseNextWrite=false;status=503;json={maintenance:true};}
       else if(opts.method==='PUT'){
         if(receipts.has(body.request_id))json=receipts.get(body.request_id);
         else if(body.instance!==server.instance||body.revision!==server.revision){status=409;json=server;}
         else{server={instance:server.instance,revision:server.revision+1,state:clone(body.state)};json=clone(server);receipts.set(body.request_id,json);
           if(loseResponse){loseResponse=false;throw Error('response lost');}}
-      }else json=server;
+      }else json=maintenance?{...server,maintenance:true}:server;
       return {status,json:async()=>clone(json)};
     }});
   ctx.GoalAnalytics=require('../static/goals.js');
@@ -80,12 +81,24 @@ const e=(date,weight)=>({date,weight,fat:null,waist:null});
   assert.equal(b.ctx.state.goalHistory.length,1);
   restarted.online();restarted.sync();await settle();
   assert.equal(restarted.ctx.state.goalHistory.length,1);
+  // Maintenance detected on GET and also racing an already-journaled PUT.
+  const before=server.revision;
+  maintenance=true;restarted.save([...restarted.ctx.state.entries,e('2026-12-30',78)]);
+  restarted.sync();await settle();assert.match(restarted.get('syncStatus').textContent,/Server maintenance/);
+  assert.equal(server.revision,before);assert.equal(restarted.ctx.state.entries.length,4);
+  maintenance=false;pauseNextWrite=true;restarted.sync();await settle();
+  assert(restarted.ctx.syncMeta.pending);assert.equal(server.revision,before);
+  const maintReload=device(restarted.storage.value);await settle();
+  assert(maintReload.ctx.syncMeta.pending);assert.match(maintReload.get('syncStatus').textContent,/Server maintenance/);
+  maintenance=false;maintReload.sync();await settle();
+  assert.equal(maintReload.ctx.syncMeta.pending,undefined);assert.equal(server.state.entries.length,4);
+  restarted.sync();await settle();
   // A restore changes the database identity and must not silently upload old history.
   server={instance:'restored-instance',revision:0,state:{...M.initial(),entries:[e('2026-12-26',81)]}};
   receipts.clear();
   restarted.online();restarted.sync();await settle();
   assert.equal(restarted.get('syncReset').hidden,false);
-  assert.equal(restarted.ctx.state.entries.length,3);
+  assert.equal(restarted.ctx.state.entries.length,4);
   assert.equal(server.state.entries.length,1);
   await restarted.get('syncUseServer').onclick();await settle();
   assert.equal(restarted.get('syncReset').hidden,true);

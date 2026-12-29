@@ -128,6 +128,27 @@ class APITest(unittest.TestCase):
         restore(source,db,backups)
         self.assertEqual(self.sync(a)["state"]["entries"][0]["note"],current["state"]["entries"][0]["note"])
 
+    def test_maintenance_mode_preserves_data_and_resumes(self):
+        self.login(self.a)
+        original=self.sync(self.a)
+        self.app.config["MAINTENANCE_MODE"]=True
+        self.assertTrue(self.sync(self.a)["maintenance"])
+        self.assertEqual(self.b.get("/api/sync").status_code,401)
+        self.assertEqual(self.a.get("/health").status_code,200)
+        edited=copy.deepcopy(original)
+        edited["state"]["entries"]=[{"date":"2026-12-29","weight":81,"fat":24,"waist":99,"note":"Queued"}]
+        edited["request_id"]=secrets.token_hex(16)
+        response=self.write(self.a,edited)
+        self.assertEqual(response.status_code,503)
+        self.assertEqual(response.headers["Retry-After"],"60")
+        self.assertTrue(response.json["maintenance"])
+        self.assertEqual(self.sync(self.a)["state"],original["state"])
+        self.app.config["MAINTENANCE_MODE"]=False
+        self.assertNotIn("maintenance",self.sync(self.a))
+        self.assertEqual(self.write(self.a,edited).status_code,200)
+        self.assertEqual(self.sync(self.a)["state"]["entries"],edited["state"]["entries"])
+        self.assertEqual(self.write(self.a,edited).status_code,200)
+
     def test_validation(self):
         self.login(self.a)
         current = self.sync(self.a)

@@ -1,13 +1,13 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
-const script=fs.readFileSync(require('node:path').join(__dirname,'../static/index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+const scripts=['tracker-state.js','tracker-views.js','tracker-chart.js','advanced-ui.js','tracker.js'].map(name=>fs.readFileSync(require('node:path').join(__dirname,'../static',name),'utf8'));
 const storage=new Map();
 const RealDate=Date; class FixedDate extends RealDate {constructor(...args){super(...(args.length?args:['2026-12-28T12:00:00']));} static now(){return new RealDate('2026-12-28T12:00:00').getTime();}}
 function makeContext(){
 const elements=new Map();
 function el(id){return {id,textContent:'',value:'',hidden:false,style:{},children:[],classList:{toggle(){}},addEventListener(n,f){this[n]=f},get valueAsNumber(){return this.value===''?NaN:Number(this.value)},append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},reset(){for(const id of ['entryDate','entryWeight','entryFat','entryWaist'])document.getElementById(id).value=''},setAttribute(){},focus(){},scrollIntoView(){},getBoundingClientRect(){return {width:0,height:0}}}}
 const document={getElementById(id){if(!elements.has(id))elements.set(id,el(id));return elements.get(id)},querySelectorAll(){return []},createElement:el,createElementNS:(ns,tag)=>el(tag)};
-const ctx=vm.createContext({TrackerInsights:require('../static/insights.js'),GoalAnalytics:require('../static/goals.js'),crypto:require('node:crypto').webcrypto,t:key=>key,Date:FixedDate,document,window:{addEventListener(){}},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},confirm:()=>true,console});
-vm.runInContext(script,ctx);return {ctx,run:s=>vm.runInContext(s,ctx)};
+const ctx=vm.createContext({TextEncoder,TrackerAdvanced:require('../static/advanced.js'),TrackerPdf:require('../static/report-pdf.js'),TrackerPreferences:require('../static/preferences.js'),TrackerInsights:require('../static/insights.js'),GoalAnalytics:require('../static/goals.js'),crypto:require('node:crypto').webcrypto,t:key=>key,Date:FixedDate,document,window:{addEventListener(){}},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},confirm:()=>true,console});
+for(const script of scripts)vm.runInContext(script,ctx);return {ctx,run:s=>vm.runInContext(s,ctx)};
 }
 let {run}=makeContext();
 assert.equal(run('format(bmi(82.5))'),'25.5');
@@ -190,3 +190,54 @@ run("state={...state,entries:[{date:'2026-12-01',weight:82,fat:24,waist:101},{da
 assert.equal(run("$('goalProgress').children[0].children.some(c=>c.id==='svg')"),true);
 assert.equal(run("$('goalProgress').children[0].children.find(c=>c.id==='svg').children.filter(c=>c.id==='polyline').length"),4);
 console.log('PASS: goal chart actual/plan/target/forecast SVG rendering in DOM mock.');
+
+// Personalization updates only the presentation, including editing and exports.
+run("persist({...state,height:180,entries:[{date:'2026-12-28',weight:80,fat:25,waist:100,note:'unchanged'}]})");
+run("changeUnits('imperial')");
+assert.equal(run("$('unit-weight').textContent"),'lb');
+assert.equal(run("$('weightValue').textContent"),'176.4');
+assert.equal(run("$('waistValue').textContent"),'39.4');
+assert.equal(run('state.entries[0].weight'),80);
+run("editEntry(state.entries[0]);$('entryForm').submit({preventDefault(){}})");
+assert.equal(run("state.entries[0].weight"),80);
+assert.equal(run("state.entries[0].waist"),100);
+assert.equal(run("state.entries[0].note"),'unchanged');
+run("$('entryDate').value='2026-12-27';$('entryWeight').value='180';$('entryWaist').value='40';$('entryForm').submit({preventDefault(){}})");
+assert.equal(run("state.entries.find(e=>e.date==='2026-12-27').weight"),81.6466266);
+assert.equal(run("state.entries.find(e=>e.date==='2026-12-27').waist"),101.6);
+run("$('pref-cards-weight').checked=false;$('pref-cards-weight').change();$('pref-panels-calendar').checked=false;$('pref-panels-calendar').change();$('aggregation').value='weekly';$('aggregation').change();$('range').value='90';$('range').change()");
+assert.equal(run("$('stat-weight').hidden"),true);
+assert.equal(run("$('panel-calendar').hidden"),true);
+({run}=makeContext());
+assert.equal(run("$('stat-weight').hidden"),true);
+assert.equal(run("$('panel-calendar').hidden"),true);
+assert.equal(run("$('aggregation').value"),'weekly');assert.equal(run("$('range').value"),'90');
+assert.equal(run("$('unit-weight').textContent"),'lb');
+run("download=(name,data,type)=>{globalThis.lastDownload=data};$('exportCsv').onclick()");
+assert.match(run('lastDownload'),/2026-12-28,80,.*25,100,20.0,60.0/);
+run("$('prefReset').onclick()");
+assert.equal(run("$('stat-weight').hidden"),false);assert.equal(run("$('panel-calendar').hidden"),false);
+assert.equal(run("$('unit-weight').textContent"),'kg');
+assert.equal(run("state.entries.find(e=>e.date==='2026-12-28').weight"),80);
+console.log('PASS: personal settings, imperial display and input, unchanged canonical measurements, persisted dashboard and chart settings, metric CSV and reset.');
+
+// Custom ranges and 14/30/90 day rolling charts, import preview and recovery.
+run("persist({...state,entries:[{date:'2026-12-01',weight:82,fat:24,waist:99},{date:'2026-12-20',weight:80,fat:23,waist:98},{date:'2026-12-28',weight:79,fat:22,waist:97,note:'recover'}]})");
+run("$('chart').getBoundingClientRect=()=>({width:550,height:260});$('chart').getContext=()=>new Proxy({}, {get:(o,k)=>k==='createLinearGradient'?()=>({addColorStop(){}}):()=>{}});$('emptyChart').querySelector=()=>({})");
+run("metric='weight';$('range').value='custom';$('chartFrom').value='2026-12-20';$('chartTo').value='2026-12-28';$('aggregation').value='daily';draw()");
+assert.equal(run('chartData.length'),2);
+for(const mode of ['rolling14','rolling30','rolling90']){run("$('aggregation').value="+JSON.stringify(mode)+";draw()");assert.equal(run('chartData.length'),2);}
+assert.equal(run("chartData.at(-1).value"),(82+80+79)/3);
+run("csvParsed=TrackerAdvanced.parseCsv("+JSON.stringify("date,weight_kg,body_fat_pct,waist_cm,note\n2026-12-22,80,23,98,Imported\n2026-12-28,77,21,96,skip")+",localDate());renderCsvPreview()");
+assert.equal(run('csvPrepared.added'),1);assert.equal(run('csvPrepared.duplicates'),1);
+run("$('csvApply').onclick()");
+assert.equal(run("state.entries.find(e=>e.date==='2026-12-22').note"),'Imported');
+assert.equal(run("state.entries.find(e=>e.date==='2026-12-28').note"),'recover');
+run("$('history').children[0].children[8].children[1].onclick()");
+assert.equal(run("state.entries.some(e=>e.date==='2026-12-28')"),false);
+({run}=makeContext());
+assert.equal(run("readRecovery().some(e=>e.entry.note==='recover')"),true);
+run("const idx=readRecovery().findIndex(e=>e.entry.note==='recover');$('recoveryList').children[idx].children[1].children[0].onclick()");
+assert.equal(run("state.entries.find(e=>e.date==='2026-12-28').note"),'recover');
+assert.equal(run("readRecovery().some(e=>e.entry.note==='recover')"),false);
+console.log('PASS: custom ranges, longer rolling charts, CSV preview/default duplicate protection, local recovery survives reload and restores note.');

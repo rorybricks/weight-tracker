@@ -4,18 +4,45 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
-  group: weight-tracker-publish-${{ github.repository }}
+  group: weight-tracker-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run unit tests and JavaScript syntax checks
+        run: sh scripts/test.sh
+
   build-and-push:
+    needs: quality
+    permissions:
+      contents: read
+      packages: write
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
@@ -36,16 +63,9 @@ jobs:
             -t "${IMAGE}:latest" \
             -t "${IMAGE}:sha-${GITHUB_SHA}" .
 
-      - name: Run synchronization tests
+      - name: Verify packaged Python code with regression tests
         run: |
-          node tests/test_insights.cjs
-          node tests/test_goals.cjs
-          node tests/test_goal_i18n.cjs
-          node tests/test_merge.cjs
-          node tests/test_client.cjs
-          node tests/test_sw.cjs
-          node tests/test_tracker.cjs
-          docker run --rm -v "$PWD/tests:/tests:ro" --entrypoint python \
+          docker run --rm -e TRACKER_REQUEST_LOG=0 -v "$PWD/tests:/tests:ro" --entrypoint python \
             "${IMAGE}:sha-${GITHUB_SHA}" -m unittest discover -s /tests -v
 
       - name: Smoke test

@@ -2,7 +2,7 @@
 
 const SCOPE = self.registration.scope;
 const PREFIX = 'weight-tracker-pwa:' + SCOPE + ':';
-const CACHE = PREFIX + 'v9';
+const CACHE = PREFIX + 'v12';
 const url = path => new URL(path, SCOPE).href;
 const PAGE = url('index.html');
 const ROOT = url('./');
@@ -11,8 +11,19 @@ const ASSETS = [
   url('i18n.js'),
   url('goals.js'),
   url('insights.js'),
+  url('preferences.js'),
+  url('tracker-state.js'),
+  url('tracker-views.js'),
+  url('tracker-chart.js'),
+  url('tracker.js'),
+  url('pwa.js'),
+  url('styles.css'),
   url('manifest.webmanifest'),
   url('sync.js'),
+  url('diagnostics.js'),
+  url('advanced.js'),
+  url('advanced-ui.js'),
+  url('report-pdf.js'),
   url('icons/icon-192.png'),
   url('icons/icon-512.png'),
   url('icons/maskable-512.png'),

@@ -80,9 +80,10 @@ if(typeof window!=='undefined'&&typeof document!=='undefined')(() => {
     try{
       // Do not wipe unsaved profile form fields during a background refresh.
       const currentInputs=[['height',state.height],['goalDate',state.goals.targetDate??''],...Object.entries(goalFields).map(([k,f])=>[f.id,state.goals[k]??''])];
-      const drafts=preserveDrafts?currentInputs.filter(([id,v])=>String($(id).value)!==String(v)).map(([id])=>[id,$(id).value]):[];
+      const drafts=preserveDrafts?currentInputs.filter(([id,v])=>String($(id).value)!==String(typeof profileInputValue==='function'?profileInputValue(id,v):v)).map(([id])=>[id,$(id).value]):[];
+      const anchors=typeof draftAnchors!=='undefined'?Object.fromEntries(drafts.filter(([id])=>draftAnchors[id]).map(([id])=>[id,draftAnchors[id]])):{};
       persist(next,meta);
-      for(const [id,v] of drafts)$(id).value=v;
+      for(const [id,v] of drafts){$(id).value=v;if(anchors[id])draftAnchors[id]=anchors[id];}
     }finally{applying=false;}
   }
   window.weightSyncChanged=()=>{
@@ -106,7 +107,8 @@ if(typeof window!=='undefined'&&typeof document!=='undefined')(() => {
   }
   function validRemote(r){return r&&typeof r.instance==='string'&&Number.isSafeInteger(r.revision)&&r.revision>=0&&validState(r.state);}
   function showConflict(items,remote,local){
-    const desc=v=>v?.goals?[t('weight goal')+': '+(v.goals.weight??'—'),t('fat goal')+': '+(v.goals.fat??'—'),t('waist goal')+': '+(v.goals.waist??'—'),t('targetDate goal')+': '+(v.goals.targetDate??'—')].join(' · '):v===null?t("Not set / deleted"):typeof v==='object'?v.weight+' kg'+(v.fat===null?'':', '+v.fat+t("% fat"))+(v.waist===null?'':', '+v.waist+t(" cm waist"))+(v.note?"; "+t("Measurement note")+": "+v.note:""):String(v);
+    const value=(v,m)=>typeof formatSyncMetric==='function'?formatSyncMetric(v,m):v==null?'—':v+({weight:' kg',waist:' cm',fat:'%'}[m]||'');
+    const desc=v=>v?.goals?[t('weight goal')+': '+value(v.goals.weight,'weight'),t('fat goal')+': '+value(v.goals.fat,'fat'),t('waist goal')+': '+value(v.goals.waist,'waist'),t('targetDate goal')+': '+(v.goals.targetDate??'—')].join(' · '):v===null?t("Not set / deleted"):typeof v==='object'?value(v.weight,'weight')+(v.fat===null?'':', '+value(v.fat,'fat')+' '+t('Body fat'))+(v.waist===null?'':', '+value(v.waist,'waist')+' '+t('Waist'))+(v.note?"; "+t("Measurement note")+": "+v.note:""):String(v);
     conflict={remote,local,items};choice=null;
     $('syncConflictList').replaceChildren();
     for(const item of items){
@@ -126,9 +128,11 @@ if(typeof window!=='undefined'&&typeof document!=='undefined')(() => {
     status(dirty()?t("Saved locally · more changes waiting to sync"):t("Synced · ")+stamp());
     if(dirty())schedule();
   }
+  function maintenanceStatus(){signedIn=true;authRequired=false;status(t('Server maintenance · changes saved locally; synchronization will resume when available.'));}
   async function sendPending(){
     const pending=syncMeta.pending;
     const write=await api('sync','PUT',pending.request);
+    if(write.code===503&&write.json?.maintenance===true){maintenanceStatus();return;}
     if(write.code===426){apply(state,{...syncMeta,pending:null});schedule(300);return;}
     if(write.code===409){
       apply(state,{...syncMeta,pending:null});
@@ -156,6 +160,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined')(() => {
       if(response.code===401){signedIn=false;authRequired=true;conflict=null;choice=null;status(t("Local data available · sign in to synchronize"));return;}
       if(response.code!==200||!validRemote(response.json))throw Error('Server response invalid');
       signedIn=true;authRequired=false;
+      if(response.json.maintenance===true){maintenanceStatus();return;}
       const remote=response.json;
       if(syncMeta&&(syncMeta.instance!==remote.instance||syncMeta.revision>remote.revision)){
         resetRequired=true;conflict=null;choice=null;status(t("Synchronization paused · database changed"));return;
@@ -191,6 +196,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined')(() => {
       const response=await api('sync');
       if(response.code===401){signedIn=false;authRequired=true;status(t("Sign in before accepting restored data"));return;}
       if(response.code!==200||!validRemote(response.json))throw Error('Invalid server response');
+      if(response.json.maintenance===true){maintenanceStatus();return;}
       if(!M.same(state,before)||JSON.stringify(syncMeta)!==metaBefore){
         status(t("Local data changed during recovery · review and try again"));return;
       }

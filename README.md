@@ -1,4 +1,4 @@
-# Weight & Body Tracker v1.2 — Flask + SQLite
+# Weight & Body Tracker v1.5 — Flask + SQLite
 
 A single-user, local-first Progressive Web App. The existing dashboard,
 calculations, goals, calendar, charts, dark mode and exports remain intact.
@@ -294,11 +294,12 @@ exports remain important.
 
 ## GitHub Actions / GHCR
 
-The included `.github/workflows/build-container.yml` builds and tests the
-new Containerfile, verifies the health and authenticated sync endpoints, and
+The included `.github/workflows/build-container.yml` runs the quality test
+job on pull requests and main, then builds and tests the container on main and
 publishes `latest` and `sha-<commit>` tags to GHCR using the repository
 `GITHUB_TOKEN` with `packages: write`. Replace the existing repository's
-workflow/container files with these. The runtime secrets belong on your Podman
+workflow/container files with these. The container smoke-test step remains
+explicitly disabled. The runtime secrets belong on your Podman
 host, not in GitHub or the image.
 
 After the pipeline succeeds:
@@ -310,13 +311,268 @@ podman pull ghcr.io/rorybricks/weight-tracker:latest
 Run the same Podman deployment command above, replacing the final image name
 with `ghcr.io/rorybricks/weight-tracker:latest`. Reuse both named volumes and
 two secrets on every upgrade. If the GHCR package is private, authenticate
-with a token permitted to read packages first.
+with a token permitted to read packages first. For automatic updates and
+startup at boot, use the Quadlet deployment below instead.
+
+## Podman Quadlet: automatic GHCR updates and startup at boot
+
+For RHEL 10 and other Linux distributions with Podman Quadlet and systemd,
+use the included [Quadlet template](deploy/podman/weight-tracker.container)
+instead of creating the tracker with a standalone `podman run`. The app
+will start on boot and Podman can replace it automatically whenever the
+registry's `latest` tag changes. Only images published successfully by your
+GitHub workflow are available to update; a source commit alone is not enough.
+The GitHub Actions smoke-test step remains disabled.
+
+### Before switching an existing installation
+
+Use the **same Podman account** (rootful or rootless) as your existing container.
+Rootful and rootless Podman use different image, volume and secret stores.
+Do not recreate the database volume or signing secret to switch to Quadlet.
+
+Review the current deployment and take a fresh backup:
+
+```bash
+podman inspect weight-tracker
+podman volume inspect weight-tracker-data weight-tracker-backups
+podman secret inspect weight-tracker-password weight-tracker-session
+podman exec weight-tracker python /app/backup.py --now
+```
+
+Prefix these commands with `sudo` if the installation is rootful.
+The inspect output can contain sensitive environment settings; keep it private.
+Copy the resulting SQLite backup off-host and export JSON from each device.
+The templates assume the named volumes, secrets and loopback port shown in
+the deployment section above. Adapt them to match your existing setup,
+including any custom environment or network settings. For a fresh install,
+create the two volumes and secrets as described in that section, using the
+appropriate Podman account, before starting the Quadlet.
+
+### Rootful installation (system-wide)
+
+From the extracted archive, install and review the template:
+
+```bash
+sudo install -D -m 0644 deploy/podman/weight-tracker.container \
+  /etc/containers/systemd/weight-tracker.container
+sudoedit /etc/containers/systemd/weight-tracker.container
+sudo podman pull ghcr.io/rorybricks/weight-tracker:latest
+sudo systemctl daemon-reload
+sudo systemctl cat weight-tracker.service
+```
+
+Change the fully qualified image name if your GHCR package differs. If private,
+configure authentication as shown below **before** pulling. Check that the
+generated service exists and its volumes and secrets are correct before stopping
+the old container. If the old container is already managed by another systemd
+unit, stop and disable that old unit first so it cannot recreate the container.
+
+For migration from the old standalone container only:
+
+```bash
+sudo podman stop weight-tracker
+sudo podman rm weight-tracker
+```
+
+Do not use `podman rm -v`, `podman volume rm`, or reset Podman.
+Start the generated service and verify it:
+
+```bash
+sudo systemctl start weight-tracker.service
+sudo systemctl status weight-tracker.service
+curl -fsS http://127.0.0.1:8080/ready
+sudo podman logs weight-tracker
+```
+
+Check the usual HTTPS URL and verify that your existing data and backups
+are present. Allow the application time to initialize before checking readiness.
+The `[Install]` section of the Quadlet starts it at boot; generated Quadlet
+services are not enabled with `systemctl enable weight-tracker.service`.
+
+Then enable recurring checks (the packaged timer usually runs daily):
+
+```bash
+sudo systemctl enable --now podman-auto-update.timer
+sudo systemctl list-timers --all podman-auto-update.timer
+sudo podman auto-update --dry-run
+```
+
+To run an update immediately and view its logs:
+
+```bash
+sudo systemctl start podman-auto-update.service
+sudo journalctl -u podman-auto-update.service -n 50 --no-pager
+```
+
+### Rootless installation (per user)
+
+Run these as the user that already owns the container, volumes and secrets.
+The user manager must remain running after logout and start at boot.
+
+```bash
+mkdir -p ~/.config/containers/systemd
+sed 's/^WantedBy=multi-user.target$/WantedBy=default.target/' \
+  deploy/podman/weight-tracker.container \
+  > ~/.config/containers/systemd/weight-tracker.container
+vi ~/.config/containers/systemd/weight-tracker.container
+sudo loginctl enable-linger "$(id -un)"
+podman pull ghcr.io/rorybricks/weight-tracker:latest
+systemctl --user daemon-reload
+systemctl --user cat weight-tracker.service
+```
+
+As above, validate the generated service and pre-pull the image first.
+For a private package, configure authentication before pulling; for a previous
+systemd-managed deployment, stop/disable the former unit first.
+For migration from an existing standalone rootless container only, run
+`podman stop weight-tracker` and `podman rm weight-tracker` (without sudo
+or volume removal). Then:
+
+```bash
+systemctl --user start weight-tracker.service
+systemctl --user status weight-tracker.service
+curl -fsS http://127.0.0.1:8080/ready
+systemctl --user enable --now podman-auto-update.timer
+systemctl --user list-timers --all podman-auto-update.timer
+podman auto-update --dry-run
+```
+
+Run `systemctl --user start podman-auto-update.service` to check and apply
+updates now, and inspect `journalctl --user -u podman-auto-update.service`.
+Use the user-level systemctl commands on subsequent upgrades.
+
+### Optional: check every hour
+
+The included [hourly.conf](deploy/podman/hourly.conf) is a timer drop-in,
+not a new service. It changes the timer for **all** opted-in containers
+belonging to that systemd manager, not just Weight Tracker.
+
+Rootful:
+
+```bash
+sudo install -D -m 0644 deploy/podman/hourly.conf \
+  /etc/systemd/system/podman-auto-update.timer.d/hourly.conf
+sudo systemctl daemon-reload
+sudo systemctl restart podman-auto-update.timer
+sudo systemctl list-timers --all podman-auto-update.timer
+```
+
+Rootless:
+
+```bash
+install -D -m 0644 deploy/podman/hourly.conf \
+  ~/.config/systemd/user/podman-auto-update.timer.d/hourly.conf
+systemctl --user daemon-reload
+systemctl --user restart podman-auto-update.timer
+systemctl --user list-timers --all podman-auto-update.timer
+```
+
+Remove only the installed hourly drop-in, then reload/restart the timer, if
+you want to return to the distribution's schedule.
+
+### Private GHCR package: persistent authentication
+
+Public packages typically require no login. For private packages use a token
+with permission to read the package (for example, a GitHub PAT with
+`read:packages` and package access). Do not store tokens in source control,
+the Quadlet or the app's environment. Podman's default runtime authfile may
+not survive a reboot. Use a protected, persistent file on the host.
+
+Rootful example:
+
+```bash
+sudo install -d -m 0700 /etc/containers/weight-tracker-auth
+sudo podman login --authfile /etc/containers/weight-tracker-auth/auth.json ghcr.io
+sudo chmod 0600 /etc/containers/weight-tracker-auth/auth.json
+sudo podman pull --authfile /etc/containers/weight-tracker-auth/auth.json \
+  ghcr.io/rorybricks/weight-tracker:latest
+```
+
+Enter your GitHub username and token when prompted. Add these settings to the
+existing sections of the installed Quadlet (not to the application environment):
+
+```ini
+[Container]
+Label=io.containers.autoupdate.authfile=/etc/containers/weight-tracker-auth/auth.json
+
+[Service]
+Environment=REGISTRY_AUTH_FILE=/etc/containers/weight-tracker-auth/auth.json
+```
+
+The label supplies credentials to the updater; the systemd service environment
+supplies them to Podman for pulls during startup. The authfile is not mounted
+into the app container.
+
+For rootless, use a persistent user-owned path instead:
+
+```bash
+install -d -m 0700 ~/.config/containers/weight-tracker-auth
+podman login --authfile "$HOME/.config/containers/weight-tracker-auth/auth.json" ghcr.io
+chmod 0600 "$HOME/.config/containers/weight-tracker-auth/auth.json"
+podman pull --authfile "$HOME/.config/containers/weight-tracker-auth/auth.json" \
+  ghcr.io/rorybricks/weight-tracker:latest
+```
+
+Use the full absolute path (e.g. `/home/youruser/.config/containers/weight-tracker-auth/auth.json`)
+in both Quadlet settings shown above. Reload the appropriate systemd manager
+and start/restart the service after any edits, then run the dry-run check.
+For the explicit authenticated initial pull, use the commands in this section
+in place of the unauthenticated pull in the installation instructions.
+
+### Caddy and existing networking
+
+The template publishes port 8080 on the host loopback only, for a reverse proxy
+on the host. If Caddy is in a separate container on a private Podman network,
+remove `PublishPort=`, add `Network=YOUR_EXISTING_NETWORK` in `[Container]`,
+and keep Caddy on that same network with `reverse_proxy weight-tracker:8080`.
+Use the normal HTTPS URL on all devices. In a network-only setup test readiness
+through the HTTPS reverse proxy (for example, `curl -fsS https://your-host/ready`)
+instead of the loopback command above.
+
+### Update behavior, rollback and troubleshooting
+
+- `AutoUpdate=registry` compares the remote image digest with the running one;
+  when different, it pulls the new image and restarts the generated service.
+  `Pull=missing` allows restarting the installed image without needing the
+  registry every time. Expect a short outage during an update. Offline PWA
+  measurements can be saved and synced when the server returns.
+- The data and backup volumes stay attached; no application/database migration
+  is introduced by this deployment change. Retain regular off-host backups.
+- Podman normally rolls back an image if the systemd restart fails. This
+  is not an application readiness or migration check; the current image does
+  not implement application-level SD_NOTIFY readiness. Verify `/ready`,
+  logs, and synchronization after updates.
+- To pause automatic updates, disable the timer with
+  `systemctl disable --now podman-auto-update.timer` (use sudo or --user
+  as appropriate). This pauses all containers using that timer. To opt this
+  tracker out only, remove its `AutoUpdate=registry` setting and reload and
+  restart its service.
+- To roll back manually, stop automatic updates for this tracker and set
+  `Image=` to a previous known-good `sha-<commit>` tag from GHCR rather than
+  `latest`. Pull that image, reload systemd and restart. Keep the same
+  volumes and secrets. Confirm database compatibility before using an older
+  application; the image rollback does not roll back SQLite.
+- If the service is not generated, check your installed Podman version and
+  run the generator in dry-run mode:
+  `sudo /usr/lib/systemd/system-generators/podman-system-generator --dryrun`
+  or, rootless,
+  `/usr/lib/systemd/system-generators/podman-system-generator --user --dryrun`.
+  Run `systemctl cat weight-tracker.service` (sudo or --user as appropriate)
+  to see the generated settings. Check the service journal and the updater
+  journal for image authentication, configuration or startup errors.
+
+References: [Podman Quadlet documentation](https://docs.podman.io/en/stable/markdown/podman-systemd.unit.5.html),
+[Podman auto-update documentation](https://docs.podman.io/en/stable/markdown/podman-auto-update.1.html)
+and [RHEL 10 container/systemd documentation](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10/html/building_running_and_managing_containers/porting-containers-to-systemd-using-podman).
 
 ## API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | /health | Public database readiness check |
+| GET | /health | Public database readiness check (compatibility alias) |
+| GET | /live | Public process liveness |
+| GET | /ready | Public SQLite readiness (503 on failure) |
+| GET | /api/status | Authenticated version, database, maintenance and daily backup status |
 | POST | /api/login | Authenticate with JSON password |
 | POST | /api/logout | End session |
 | GET | /api/sync | Fetch current revision and snapshot |
@@ -334,11 +590,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 # Linux needs installed IANA timezone data (tzdata package).
-python -m unittest discover -s tests -v
-node tests/test_merge.cjs
-node tests/test_client.cjs
-node tests/test_sw.cjs
-node tests/test_tracker.cjs
+sh scripts/test.sh
 ```
 
 Use a current Node.js version (22+). Tests cover API authentication and
@@ -408,7 +660,7 @@ Run the standard automated suite:
 ```bash
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
-for test in insights goals goal_i18n merge client tracker sw; do
+for test in advanced preferences insights goals goal_i18n merge client tracker sw; do
   node "tests/test_$test.cjs" || exit 1
 done
 ```
@@ -471,3 +723,283 @@ The GitHub Actions container smoke test remains disabled (`if: false`).
 Python and JavaScript regression tests remain enabled, including
 `tests/test_insights.cjs`. The optional Chromium test also covers localized
 reports, the energy calculator, offline notes and synchronization.
+
+## v1.3 — Personalization
+
+Open **Personalize** in the header to change the dashboard on the current
+browser/device. No measurement or goal records are modified by preferences.
+
+- **Dashboard:** show or hide each of the seven measurement cards and the
+  progress chart, calendar, goals, body composition, weekly report, calorie
+  calculator, weekly averages and monthly averages. Logging, history,
+  synchronization, backups, profile and personalization remain accessible.
+- **Units:** choose metric (kg/cm) or imperial (lb/in). Measurements, profile
+  height, weight and waist goals, chart labels, reports, analytics, calendar,
+  history and calculator inputs use the selected unit. Percentages, BMI and
+  waist-to-height ratio do not change. Imperial inputs show two decimal
+  places, while unchanged fields retain their original canonical values.
+  All SQLite records, synchronization payloads and JSON/CSV data exports
+  use kg/cm regardless of display preference. The text weekly report uses
+  the chosen display units.
+- **Chart preferences:** the selected metric, date range and aggregation
+  are remembered automatically. Toggle the data point markers and personal
+  goal line on the main progress chart. A single reading retains its marker
+  even with markers disabled. Planned-versus-actual goal charts are unchanged.
+- Preferences are saved independently of measurement data in browser
+  localStorage, work offline and are intentionally not synchronized between
+  devices or added to backups. **Reset personalization** restores the default
+  visibility, units and chart options without changing measurements, language
+  or theme.
+
+### Server maintenance mode
+
+Set `TRACKER_MAINTENANCE=1` on the tracker container and recreate it using
+the same image, data/backup volumes, secrets and networking. An unset
+variable or `TRACKER_MAINTENANCE=0` leaves maintenance mode off.
+
+For the existing Podman deployment command, add this option:
+
+```bash
+-e TRACKER_MAINTENANCE=1
+```
+
+Authenticated GET requests to `/api/sync` continue to work and advertise
+`maintenance: true`. PUT requests are rejected with HTTP 503 and
+`Retry-After: 60`. The app shows a localized maintenance message when it
+connects, keeps measurements and edits on the device, preserves pending
+requests, and resumes the normal synchronization loop when the server is
+available. You may also tap **Sync now** after disabling maintenance.
+Login, logout, health endpoint and the automatic backup scheduler continue
+to function. This is a synchronization write pause, **not an offline
+database maintenance lock**. For restore or direct SQLite maintenance, stop
+the tracker and follow the existing restore/locking instructions.
+
+### Upgrade from v1.2
+
+Back up SQLite and export each device's JSON backup. Extract and rebuild
+this release and retain the same data/backup volumes, secrets and HTTPS
+origin. No new SQLite migration is necessary. Refresh the app online on
+each device to install service worker cache v10 and the new centralized
+`static/preferences.js` module.
+
+The GitHub Actions smoke test remains disabled (`if: false`). Python and
+JavaScript regression tests remain enabled, including maintenance pause,
+pending-request recovery and unit conversions. The optional Playwright
+test covers offline personalization, Dutch labels and reset as well as the
+existing v1.2 scenarios.
+
+## v1.4 — Production quality
+
+### Modular architecture
+
+- `app.py` is the Flask application factory and retains the original
+  `create_app` and `validate_state` imports for compatibility with backup/restore.
+- `tracker/config.py`: runtime configuration and secret-file handling.
+- `tracker/database.py`: SQLite transactions, serialized worker initialization, migrations and snapshots.
+- `tracker/validation.py`: shared canonical snapshot validation.
+- `tracker/auth.py`, `tracker/security.py`: authentication, throttling,
+  same-origin guards and response headers.
+- `tracker/sync.py`: synchronization protocol and idempotent writes.
+- `tracker/observability.py`, `tracker/web.py`: operational status and
+  public asset routing.
+- `static/styles.css`, `tracker-state.js`, `tracker-views.js`,
+  `tracker-chart.js`, `tracker.js`, `pwa.js` and `diagnostics.js` separate
+  styles, state/preferences, rendering, charts, form actions, PWA and
+  diagnostics. Existing shared i18n, analytics and merge helpers remain.
+
+All application scripts are served locally. Service worker cache v11
+pre-caches the new asset set. No SQLite migration or change to the API
+measurement snapshot format is required.
+
+### Observability
+
+In the app, open **Server diagnostics** inside Device synchronization and
+click **Refresh status**. It displays the server version, database readiness,
+maintenance mode and most recent daily backup date. This is authenticated,
+on-demand information; it is not cached for offline use.
+
+For monitoring, use the public endpoints (replace the hostname with your
+deployment):
+
+```bash
+curl -fsS https://weight.example.nl/live
+curl -fsS https://weight.example.nl/ready
+```
+
+`/health` remains an alias of `/ready` for existing monitoring. Both
+readiness endpoints return HTTP 503 if SQLite cannot be opened/read;
+liveness only checks that the HTTP process responds. Planned sync
+maintenance does not make readiness fail.
+
+Authenticated `GET /api/status` example:
+
+```json
+{
+  "version": "1.4",
+  "database": "ready",
+  "maintenance": false,
+  "backup": {
+    "enabled": true,
+    "state": "available",
+    "last_daily_date": "2026-12-29"
+  }
+}
+```
+
+Backup state is `available`, `not_created`, `unavailable` or `disabled`.
+This reports the newest recognized daily snapshot filename date; it is not
+a fresh integrity check or guarantee that a backup is current. The backup
+scheduler still verifies each newly produced SQLite snapshot. Monitor the
+date against your backup schedule and periodically test restoration.
+
+Structured JSON startup and access records are written to stderr. Each network
+response includes a server-generated `X-Request-ID`, route template,
+HTTP status and duration in milliseconds. These records omit request
+bodies, query strings, cookies, client-supplied request IDs, passwords,
+notes and measurements. SQLite operation errors are reported without
+database exception details in the API. View the logs with:
+
+```bash
+podman logs -f weight-tracker
+```
+
+Existing Gunicorn and backup scheduler logs remain available. Reverse proxy
+logging policies are independent; avoid logging sensitive request content.
+Set `TRACKER_REQUEST_LOG=0` to suppress the structured startup/access
+records (database error records are retained).
+
+### Security hardening
+
+- A Content Security Policy permits only same-origin scripts; no inline
+  JavaScript or inline event handlers are needed. Inline styles remain
+  allowed for dynamic chart/tooltips/layout styling. Framing, object
+  embedding and cross-origin resource embedding are restricted.
+- Permissions policy disables camera, microphone and geolocation.
+- Existing secure, HttpOnly, SameSite=Strict cookies, authentication,
+  request size limits, same-origin custom-header guard, login throttling
+  and no-store API responses remain.
+- Optional origin and host allowlists, and opt-in HSTS:
+  
+| Environment variable | Default | Description |
+| --- | --- | --- |
+| TRACKER_ORIGIN | unset | Exact public origin, e.g. https://weight.example.nl. Rejects mismatched Origin headers on mutating API calls. |
+| TRACKER_TRUSTED_HOSTS | unset | Comma-separated allowed Host header names, e.g. weight.example.nl,localhost. Include any health-probe hostname. |
+| TRACKER_HSTS | 0 | Set to 1 only when the public origin is consistently HTTPS; sends a one-year HSTS policy. |
+| TRACKER_REQUEST_LOG | 1 | Set to 0 to suppress structured request/startup logs. |
+
+For a Caddy-backed HTTPS deployment, you can optionally add:
+
+```bash
+-e TRACKER_ORIGIN=https://weight.example.nl \
+-e TRACKER_TRUSTED_HOSTS=weight.example.nl,localhost,127.0.0.1 \
+-e TRACKER_HSTS=1
+```
+
+Use your actual public hostname and port in the origin, preserve the
+external Host header through the proxy, and include legitimate local
+health-probe hosts. Do not enable HSTS on a development HTTP endpoint.
+The app does not automatically trust forwarded headers or require changes
+to existing Caddy configuration. Existing deployments continue to work
+without these optional settings.
+
+New SQLite files are created with mode 0600; Gunicorn uses a restrictive
+umask. Existing volumes are not chmodded automatically. Keep the existing
+non-root UID, private volume permissions, persistent secrets, HTTPS access
+controls and off-host backups. This release adds hardening, not a formal
+penetration test or compliance certification; keep underlying dependencies,
+container images and the host patched.
+
+### Automated quality checks
+
+Run all local regression tests and JavaScript syntax checks:
+
+```bash
+python -m pip install -r requirements.txt
+sh scripts/test.sh
+```
+
+The GitHub workflow checks pull requests and main; publishing to GHCR is
+restricted to main after a successful quality job. The publishing job
+also executes Python unit tests inside the built image. The container
+smoke test is still explicitly disabled (`if: false`). The optional
+Chromium test remains separate and uses a disposable Flask server.
+
+### Upgrade from v1.3
+
+Back up SQLite and export each device's JSON backup. Extract and rebuild
+this release, retain all existing volumes, secrets and the original HTTPS
+origin; refresh each device online to install the v11 asset cache.
+Personal preferences, language, goals, notes, maintenance behavior and
+measurement data remain compatible. The app footer shows v1.4.
+
+## v1.5 — Analytics, reporting and data quality
+
+All features work locally after the updated PWA has been loaded online once,
+and use the shared English/Dutch translation dictionary (`static/i18n.js`).
+
+- **Custom date ranges:** select inclusive start and end dates in the main
+  chart instead of a fixed lookback.
+- **Period comparison:** choose periods A and B independently; averages,
+  changes, sample counts and measurement consistency are displayed. The
+  difference is A minus B. Missing readings are not filled with zeroes.
+- **Rolling averages:** select 7, 14, 30 or 90 calendar days. Only available
+  readings in each trailing window count, including earlier observations
+  before the displayed range where applicable.
+- **Multi-metric charts:** compare weight, body fat and waist over the same
+  dates in separate aligned charts with their own scales and rolling trends.
+- **PDF reports:** export weekly (Monday–Sunday), monthly or yearly summaries
+  in English or Dutch with selected units, averages, coverage, comparison to
+  the previous full calendar period, and a weight trend chart. Current periods
+  end at today. Reports are generated entirely in the browser, even offline;
+  they are summaries, not complete data backups.
+- **CSV import:** download a template, choose a UTF-8 CSV and preview before
+  applying. Use required headers `date,weight_kg` (ISO YYYY-MM-DD and metric
+  values), optionally `body_fat_pct,waist_cm,note`. Comma-delimited files use
+  decimal points; semicolon-delimited files may use decimal commas. Quoted
+  notes can include commas or line breaks. Invalid rows and repeated dates
+  within the file block import. Existing dates are skipped by default; choose
+  replacement explicitly. Omitted optional columns preserve existing values
+  on replacement; included empty optional cells clear those values. No upload
+  takes place during preview; applying changes triggers normal synchronization.
+  The preview displays up to 100 rows, and existing record/payload limits apply.
+- **Measurement review flags:** flag changes larger than 5 kg, 5 percentage
+  points of body fat or 7 cm of waist between consecutive available readings
+  no more than seven days apart. These are illustrative data-entry review
+  thresholds, not medical assessments or recommendations. Valid measurements
+  can still be saved after confirmation.
+- **Undo and recovery:** individual deletions create a local recovery copy
+  before deletion. Immediately undo or restore later from the recovery bin.
+  It holds up to 100 measurements; restore or remove one before deleting
+  further entries. A restore never overwrites an occupied date. Restored
+  measurements synchronize like ordinary entries. Recovery copies themselves
+  are device-local and not synchronized or included in JSON/SQLite backups;
+  clearing browser data removes them. Keep regular backups.
+- **Goal evaluation:** assess expired or replaced plans using the average of
+  available measurements in the final seven calendar days of the plan,
+  compared with its planned progress and baseline. Missing readings,
+  unknown end dates and ambiguous same-day replacements are identified
+  rather than inventing outcomes.
+- **Measurement consistency:** shows measured days / elapsed calendar days
+  for a selected period, alongside the percentage. It is descriptive, not
+  a requirement to measure every day.
+
+The new dashboard panels can be hidden using Personalization. Existing chart
+preferences, units, notes, goals, sync protocol, SQLite schema, daily database
+backup and restore commands remain compatible. The existing text weekly
+report, JSON backups and CSV exports are retained. The PWA asset cache is v12.
+
+### Upgrade from v1.4
+
+Back up the existing database and export JSON backups from each device,
+then extract and rebuild this release. Reuse the same named data and backup
+volumes, secrets and HTTPS origin. Refresh the app online on each device
+to activate the updated service worker. No new SQLite migration is needed
+for v1.5.
+
+### Validation
+
+The standard `sh scripts/test.sh` includes the v1.5 analytics, CSV, PDF,
+and recovery tests. The optional real Chromium integration scenario tests
+both languages, offline PDF downloads, CSV preview, offline recovery and
+synchronization against a disposable SQLite server. The GitHub Actions
+container smoke-test step remains disabled (`if: false`).

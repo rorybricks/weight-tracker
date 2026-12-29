@@ -1,6 +1,7 @@
 FROM docker.io/library/python:3.13-alpine
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
+LABEL org.opencontainers.image.version="1.5"
 COPY requirements.txt .
 RUN apk add --no-cache tzdata \
     && pip install --no-cache-dir -r requirements.txt \
@@ -8,6 +9,7 @@ RUN apk add --no-cache tzdata \
     && adduser -S -D -H -u 10001 -G tracker tracker \
     && mkdir -p /data /backups && chown 10001:10001 /data /backups && chmod 0700 /backups
 COPY app.py backup.py restore.py maintenance.py gunicorn.conf.py .
+COPY tracker/ ./tracker/
 COPY static/ ./static/
 USER 10001:10001
 EXPOSE 8080

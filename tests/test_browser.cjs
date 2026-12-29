@@ -7,9 +7,14 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
  try{
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'allow'});
- const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(/Content Security Policy|violates the following|Refused to execute/i.test(m.text()))errors.push(m.text());});
  await page.goto(URL_BASE);await page.locator('#syncPassword').fill(process.env.TRACKER_PASSWORD);await page.locator('#syncLogin button').click();
  await page.waitForFunction(()=>document.querySelector('#syncStatus').textContent.startsWith('Synced'));
+ const diagnostics=await page.evaluate(async()=>{const r=await fetch('/api/status');return {status:r.status,data:await r.json(),requestId:r.headers.get('X-Request-ID')};});
+ assert.equal(diagnostics.status,200);assert.equal(diagnostics.data.version,'1.5');assert.equal(diagnostics.data.database,'ready');assert.match(diagnostics.requestId,/^[a-f0-9]{32}$/);
+ await page.locator('.diagnostics summary').click();await page.locator('#diagnosticsRefresh').click();
+ await page.waitForFunction(()=>document.querySelector('#diagnosticsResult').textContent.includes('Database readiness'));
+ assert.match(await page.locator('#diagnosticsResult').innerText(),/1.5/);
  const seed=await page.evaluate(async()=>{
   const base=(await (await fetch('/api/sync')).json());
   const date=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
@@ -52,7 +57,85 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  await page.reload();assert.equal(await page.locator('#goalWeight').inputValue(),'77');
  await context.setOffline(false);await page.locator('#syncNow').click();
  await page.waitForFunction(async()=>{const r=await fetch('/api/sync');if(!r.ok)return false;const state=(await r.json()).state;return state.goalHistory.length===2&&state.entries.some(e=>e.note==='Wandeling <test> 🌷');});
+ // New personalization controls remain available offline, including reset.
+ await context.setOffline(true);
+ await page.locator('#unitsSelect').selectOption('imperial');
+ assert.equal(await page.locator('#unit-weight').innerText(),'lb');
+ assert.match(await page.locator('#weightValue').innerText(),/175.7/);
+ assert.equal(await page.locator('#goalWeight').inputValue(),'169.76');
+ await page.locator('#goalsForm button').click();
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('weightBodyTracker.v1')).goalHistory.length),2);
+ await page.locator('#pref-cards-bmi').uncheck();
+ await page.locator('#pref-panels-calendar').uncheck();
+ await page.locator('[data-metric="fat"]').click();
+ await page.locator('#range').selectOption('90');
+ await page.locator('#aggregation').selectOption('weekly');
+ await page.locator('#pref-markers').uncheck();
+ await page.locator('#pref-goal').uncheck();
+ await page.reload();
+ assert.equal(await page.locator('#unitsSelect').inputValue(),'imperial');
+ assert.equal(await page.locator('#stat-bmi').isVisible(),false);
+ assert.equal(await page.locator('#panel-calendar').isVisible(),false);
+ assert.equal(await page.locator('[data-metric="fat"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('#aggregation').inputValue(),'weekly');
+ assert.equal(await page.locator('#range').inputValue(),'90');
+ assert.equal(await page.locator('#pref-markers').isChecked(),false);
+ assert.equal(await page.locator('#goalLegend').isVisible(),false);
+ assert.match(await page.locator('#personalization').innerText(),/Personalisatie/);
+ // Changing units and resetting preferences must not change the stored measurement.
+ await page.locator('#prefReset').click();
+ assert.equal(await page.locator('#unitsSelect').inputValue(),'metric');
+ assert.equal(await page.locator('#stat-bmi').isVisible(),true);
+ assert.equal(await page.locator('#panel-calendar').isVisible(),true);
+ const entry=await page.evaluate(()=>JSON.parse(localStorage.getItem('weightBodyTracker.v1')).entries.find(e=>e.note==='Wandeling <test> 🌷'));
+ assert.equal(entry.weight,79.7);
+ await page.locator('.diagnostics summary').click();await page.locator('#diagnosticsRefresh').click();
+ await page.waitForFunction(()=>/Offline · serverdiagnostiek niet beschikbaar|Serverdiagnostiek kon niet worden opgehaald/.test(document.querySelector('#diagnosticsResult').textContent));
+ // v1.5: localized multi-metric charts, custom dates and all three offline PDF periods.
+ const dateOffset=async n=>page.evaluate(n=>{const d=new Date();d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');},n);
+ const yesterday=await dateOffset(-1),today=await dateOffset(0),start=await dateOffset(-22);
+ await page.locator('#advAFrom').fill(start);await page.locator('#advATo').fill(today);
+ await page.locator('#advancedWindow').selectOption('90');
+ assert.match(await page.locator('#advancedComparison').innerText(),/Meetconsistentie/);
+ assert.equal(await page.locator('#advancedTrends svg').count(),2);
+ assert.match(await page.locator('#goalEvaluation').innerText(),/Plan vervangen/);
+ await page.locator('#range').selectOption('custom');await page.locator('#chartFrom').fill(start);await page.locator('#chartTo').fill(today);
+ await page.locator('#aggregation').selectOption('rolling30');
+ assert.match(await page.locator('#chartLabel').innerText(),/30 dagen/);
+ for(const kind of ['week','month','year']){
+   await page.locator('#pdfKind').selectOption(kind);
+   const promise=page.waitForEvent('download');await page.locator('#pdfDownload').click();const pdf=await promise;
+   assert.match(pdf.suggestedFilename(),/weight-tracker-.*\.pdf$/);
+   const bytes=await require('node:fs/promises').readFile(await pdf.path());assert.equal(bytes.subarray(0,8).toString(),'%PDF-1.4');assert.match(bytes.toString('latin1'),/%%EOF/);
+   if(process.env.TRACKER_PDF_TEST_DIR)await require('node:fs/promises').writeFile(require('node:path').join(process.env.TRACKER_PDF_TEST_DIR,kind+'.pdf'),bytes);
+ }
+ // Preview duplicate and new rows; no server or database mutation until Apply.
+ const csv='date,weight_kg,body_fat_pct,waist_cm,note\n'+today+',80,20,90,duplicate\n'+yesterday+',88,24,98,"CSV-notitie, test"\n';
+ await page.locator('#csvImportFile').setInputFiles({name:'measurements.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+ await page.waitForFunction(()=>document.querySelector('#csvPreview').textContent.includes('Nieuwe rijen: 1'));
+ assert.match(await page.locator('#csvPreview').innerText(),/Bestaande datums gevonden: 1/);
+ assert.match(await page.locator('#csvPreview').innerText(),/Mogelijk ongebruikelijke wijzigingen/);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('weightBodyTracker.v1')).entries.some(e=>e.note==='CSV-notitie, test')),false);
+ page.once('dialog',d=>d.accept());await page.locator('#csvApply').click();
+ assert.match(await page.locator('#history').innerText(),/CSV-notitie, test/);
+ assert.match(await page.locator('#qualityResult').innerText(),/Controleer deze metingen/);
+ assert.equal(await page.locator('#advancedTrends svg').count(),3);
+ await context.setOffline(false);await page.locator('#syncNow').click();
+ await page.waitForFunction(async()=>{const r=await fetch('/api/sync');return r.ok&&(await r.json()).state.entries.some(e=>e.note==='CSV-notitie, test');});
+ // Delete synchronizes; recovery persists through an offline reload and re-syncs as a normal new record.
+ await page.locator('#history tr').filter({hasText:'CSV-notitie, test'}).getByRole('button',{name:'Verwijderen'}).click({trial:true});
+ page.once('dialog',d=>d.accept());await page.locator('#history tr').filter({hasText:'CSV-notitie, test'}).getByRole('button',{name:'Verwijderen'}).click();
+ assert.equal(await page.locator('#undoDelete').isVisible(),true);
+ await page.locator('#syncNow').click();
+ await page.waitForFunction(async()=>{const r=await fetch('/api/sync');return r.ok&&!(await r.json()).state.entries.some(e=>e.note==='CSV-notitie, test');});
+ await context.setOffline(true);await page.reload();
+ const recovery=page.locator('#recoveryList .recovery-row').filter({hasText:'CSV-notitie, test'});
+ await recovery.getByRole('button',{name:'Meting herstellen'}).click();
+ assert.match(await page.locator('#history').innerText(),/CSV-notitie, test/);
+ await context.setOffline(false);await page.locator('#syncNow').click();
+ await page.waitForFunction(async()=>{const r=await fetch('/api/sync');return r.ok&&(await r.json()).state.entries.some(e=>e.note==='CSV-notitie, test');});
+ await context.setOffline(false);
  assert.deepEqual(errors,[]);
- console.log('PASS: real mobile Chromium, English and Dutch charts, goal history, composition, calorie calculator, localized weekly report, offline notes, save/reload and resync.');
+ console.log('PASS: real mobile Chromium, English and Dutch charts, goal history, composition, calorie calculator, localized weekly report, offline notes, save/reload and resync, offline personalization, imperial units, reset, CSP-compatible modules, server diagnostics, custom dates/rolling charts, three offline PDF downloads, CSV preview, data quality, synchronized deletion and offline recovery.');
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exit(1)});

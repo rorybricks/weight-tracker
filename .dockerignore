@@ -8,3 +8,6 @@
 !gunicorn.conf.py
 !static/
 !static/**
+
+!tracker/
+!tracker/*.py
