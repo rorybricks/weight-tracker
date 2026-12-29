@@ -297,10 +297,12 @@ exports remain important.
 The included `.github/workflows/build-container.yml` runs the quality test
 job on pull requests and main, then builds and tests the container on main and
 publishes `latest` and `sha-<commit>` tags to GHCR using the repository
-`GITHUB_TOKEN` with `packages: write`. Replace the existing repository's
-workflow/container files with these. The container smoke-test step remains
-explicitly disabled. The runtime secrets belong on your Podman
-host, not in GitHub or the image.
+`GITHUB_TOKEN` with `packages: write`.
+Before publishing, the workflow starts the image with disposable credentials
+and fresh volumes. It checks readiness, the home page, an icon, login, authenticated
+sync and the integrity of the initial SQLite backup. To repeat locally, run
+`sh scripts/smoke-test.sh IMAGE` with Docker, curl and Python 3 installed.
+Keep runtime secrets on your Podman host.
 
 After the pipeline succeeds:
 
@@ -322,7 +324,6 @@ instead of creating the tracker with a standalone `podman run`. The app
 will start on boot and Podman can replace it automatically whenever the
 registry's `latest` tag changes. Only images published successfully by your
 GitHub workflow are available to update; a source commit alone is not enough.
-The GitHub Actions smoke-test step remains disabled.
 
 ### Before switching an existing installation
 
@@ -719,7 +720,6 @@ when they could overwrite stored notes. Refresh all devices online to install
 the v9 PWA before editing/synchronizing anything. Do not downgrade the
 application without reviewing the backup and migration implications.
 
-The GitHub Actions container smoke test remains disabled (`if: false`).
 Python and JavaScript regression tests remain enabled, including
 `tests/test_insights.cjs`. The optional Chromium test also covers localized
 reports, the energy calculator, offline notes and synchronization.
@@ -782,7 +782,7 @@ origin. No new SQLite migration is necessary. Refresh the app online on
 each device to install service worker cache v10 and the new centralized
 `static/preferences.js` module.
 
-The GitHub Actions smoke test remains disabled (`if: false`). Python and
+Python and
 JavaScript regression tests remain enabled, including maintenance pause,
 pending-request recovery and unit conversions. The optional Playwright
 test covers offline personalization, Dutch labels and reset as well as the
@@ -920,8 +920,7 @@ sh scripts/test.sh
 
 The GitHub workflow checks pull requests and main; publishing to GHCR is
 restricted to main after a successful quality job. The publishing job
-also executes Python unit tests inside the built image. The container
-smoke test is still explicitly disabled (`if: false`). The optional
+also executes Python unit tests inside the built image. The optional
 Chromium test remains separate and uses a disposable Flask server.
 
 ### Upgrade from v1.3
@@ -1001,5 +1000,4 @@ for v1.5.
 The standard `sh scripts/test.sh` includes the v1.5 analytics, CSV, PDF,
 and recovery tests. The optional real Chromium integration scenario tests
 both languages, offline PDF downloads, CSV preview, offline recovery and
-synchronization against a disposable SQLite server. The GitHub Actions
-container smoke-test step remains disabled (`if: false`).
+synchronization against a disposable SQLite server.

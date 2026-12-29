@@ -11,6 +11,8 @@ RUN apk add --no-cache tzdata \
 COPY app.py backup.py restore.py maintenance.py gunicorn.conf.py .
 COPY tracker/ ./tracker/
 COPY static/ ./static/
+# Restrictive checkout permissions must not hide nested assets from the runtime user.
+RUN chmod -R a+rX /app/static /app/tracker
 USER 10001:10001
 EXPOSE 8080
 VOLUME ["/data", "/backups"]
