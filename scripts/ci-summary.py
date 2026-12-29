@@ -14,15 +14,19 @@ phases = {
     "build": "Container build",
     "packaged": "Container regression tests",
     "smoke": "Container smoke tests",
-    "browser": "Chromium integration test",
+    "browser": "Chromium · desktop, tablet and mobile",
     "scan": "Trivy · fixable High and Critical vulnerabilities",
 }
 labels = {"success": "PASS", "failure": "FAIL", "skipped": "SKIP", "cancelled": "CANCELLED"}
 print("# Weight Tracker" + (f" v{version}" if version else ""))
-print("\n| Check | Result |\n| --- | --- |")
+print(f"\nPlatform · {os.getenv('ARCH', 'local')}")
+print("\n| Check | Result | Duration |\n| --- | --- | ---: |")
+icons = {"success": "🟢", "failure": "🔴", "skipped": "⚪", "cancelled": "🟠"}
 for key, label in phases.items():
     outcome = steps.get(key, {}).get("outcome", "skipped")
-    print(f"| {label} | {labels.get(outcome, outcome)} |")
+    timing = reports / f"{key}.ms"
+    duration = f"{int(timing.read_text()) / 1000:.2f} s" if timing.exists() else "—"
+    print(f"| {label} | {icons.get(outcome, '')} {labels.get(outcome, outcome)} | {duration} |")
 
 details = []
 counts = Counter()

@@ -47,15 +47,28 @@ const GoalAnalytics = (() => {
     const planned=deadline!=null&&deadline>startDay&&start!=null&&last?start+(target-start)*Math.max(0,Math.min(1,(last.x-startDay)/(deadline-startDay))):null;
     // Least squares on recent daily observations. Require adequate date coverage.
     const recent=rows.filter(e=>day(e.date)>=day(today)-27);
-    let forecast=null,slope=null;
+    let forecast=null,slope=null,interval=null;
     if(last&&start!=null&&recent.length>=4&&day(recent.at(-1).date)-day(recent[0].date)>=14&&day(today)-last.x<=7){
       const xy=recent.map(e=>({x:day(e.date)-last.x,y:e[k]}));
       const mx=xy.reduce((a,p)=>a+p.x,0)/xy.length,my=xy.reduce((a,p)=>a+p.y,0)/xy.length;
       slope=xy.reduce((a,p)=>a+(p.x-mx)*(p.y-my),0)/xy.reduce((a,p)=>a+(p.x-mx)**2,0);
       const days=(target-current)/slope;
       if(pct<100&&Number.isFinite(days)&&days>0&&days<=365&&last.x+Math.ceil(days)>=day(today))forecast=last.x+Math.ceil(days);
+      // Invert the two-sided 95% Student t interval for slope, holding the
+      // current smoothed level fixed. Do not extrapolate weak or stale trends.
+      if(forecast!==null){
+        const df=xy.length-2;
+        const critical=[0,0,4.303,3.182,2.776,2.571,2.447,2.365,2.306,2.262,2.228,2.201,2.179,2.160,2.145,2.131,2.120,2.110,2.101,2.093,2.086,2.080,2.074,2.069,2.064,2.060,2.056][df];
+        const residual=xy.reduce((sum,p)=>sum+(p.y-my-slope*(p.x-mx))**2,0);
+        const spread=xy.reduce((sum,p)=>sum+(p.x-mx)**2,0);
+        const margin=critical*Math.sqrt(residual/(df*spread));
+        if(Math.abs(slope)>margin){
+          const times=[slope-margin,slope+margin].map(rate=>last.x+Math.ceil((target-current)/rate)).sort((a,b)=>a-b);
+          if(times[0]>=day(today)&&times[1]<=last.x+365)interval=times;
+        }
+      }
     }
-    return {plan,start,startDate,startDay,target,deadline,points,current,pct,planned,forecast,slope,last};
+    return {interval,plan,start,startDate,startDay,target,deadline,points,current,pct,planned,forecast,slope,last};
   }
   return {keys,day,iso,targets,canonical,canonicalPlan,valid,sameTargets,save,progress,analyze};
 })();

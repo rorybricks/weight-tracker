@@ -8,7 +8,23 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  try{
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'allow'});
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(/Content Security Policy|violates the following|Refused to execute/i.test(m.text()))errors.push(m.text());});
- await page.goto(URL_BASE);await page.locator('#syncPassword').fill(process.env.TRACKER_PASSWORD);await page.locator('#syncLogin button').click();
+ const startup=[];
+ page.on('requestfailed',r=>{
+   if(r.resourceType()==='script')startup.push([new URL(r.url()).pathname,r.failure()?.errorText]);
+ });
+ page.on('response',r=>{
+   if(r.request().resourceType()==='script'&&r.status()>=400)startup.push([new URL(r.url()).pathname,r.status()]);
+ });
+ await page.goto(URL_BASE);
+ try{
+   await page.locator('#syncPassword').waitFor({state:'visible'});
+ }catch(error){
+   const state=await page.evaluate(()=>({online:navigator.onLine,status:document.querySelector('#syncStatus')?.textContent}));
+   console.error('Login form did not appear',{state,startup,errors});
+   throw error;
+ }
+ await page.locator('#syncPassword').fill(process.env.TRACKER_PASSWORD);
+ await page.locator('#syncLogin button').click();
  await page.waitForFunction(()=>document.querySelector('#syncStatus').textContent.startsWith('Synced'));
  const diagnostics=await page.evaluate(async()=>{const r=await fetch('/api/status');return {status:r.status,data:await r.json(),requestId:r.headers.get('X-Request-ID')};});
  assert.equal(diagnostics.status,200);assert.match(diagnostics.data.version,/^\d+\.\d+\.\d+$/);assert.equal(diagnostics.data.database,'ready');assert.match(diagnostics.requestId,/^[a-f0-9]{32}$/);
@@ -26,6 +42,38 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
   return (await fetch('/api/sync',{method:'PUT',headers:{'X-Tracker-Request':'1','Content-Type':'application/json'},body:JSON.stringify({...base,request_id:'2'.repeat(32),state})})).status;
  });assert.equal(seed,200);
  await page.reload();await page.waitForFunction(()=>document.querySelectorAll('.goal-chart').length===2);
+ assert.equal(await page.locator('.goal-ring').count(),2);
+ assert.equal(await page.locator('#heatmap .logged').count(),5);
+ for(const [width,height] of [[1440,900],[768,1024],[390,844]]){
+   await page.setViewportSize({width,height});
+   await page.locator('.layout-editor summary').click();
+   await page.locator('#cardOrder button').nth(1).click();
+   assert.equal(await page.locator('#dashboardCards > :first-child').getAttribute('id'),'stat-bmi');
+   await page.locator('#cardOrder button').nth(1).click();
+   await page.locator('.layout-editor summary').click();
+   await page.locator('#range').selectOption('30');
+   await page.locator('#view-in').click();
+   const end=await page.locator('#chartTo').inputValue();
+   await page.locator('#view-back').click();
+   assert.ok((await page.locator('#chartTo').inputValue())<end);
+   await page.locator('#view-forward').click();
+   assert.equal(await page.locator('#chartTo').inputValue(),end);
+   await page.locator('#view-out').click();
+   await page.locator('#view-compare').click();
+   assert.equal(await page.locator('#advATo').inputValue(),end);
+   await page.locator('#compare-week').click();
+   await page.locator('#compare-month').click();
+   assert.equal(await page.locator('#advAFrom').inputValue(),end.slice(0,7)+'-01');
+   assert.ok(await page.evaluate(()=>['#heatmap','#chartTools','#dashboardCards'].every(s=>{
+     const r=document.querySelector(s).getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1;
+   })), 'Dashboard overflow at '+width);
+   console.log('PASS: dashboard at '+width+'px');
+ }
+ await page.locator('.layout-editor summary').click();
+ await page.locator('#cardOrder .layout-row').nth(0).dragTo(page.locator('#cardOrder .layout-row').nth(1));
+ await page.reload();
+ await page.waitForFunction(()=>document.querySelectorAll('.goal-chart').length===2);
+ assert.equal(await page.locator('#dashboardCards > :first-child').getAttribute('id'),'stat-bmi');
  assert.match(await page.locator('#goalProgress').innerText(),/Estimated target date/);
  assert.equal(await page.locator('.goal-milestones .met').count(),2);
  await page.locator('summary').filter({hasText:'Goal history'}).click();assert.match(await page.locator('#goalHistory').innerText(),/Current plan/);
@@ -85,6 +133,7 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  assert.match(await page.locator('#personalization').innerText(),/Personalisatie/);
  // Changing units and resetting preferences must not change the stored measurement.
  await page.locator('#prefReset').click();
+ assert.equal(await page.locator('#dashboardCards > :first-child').getAttribute('id'),'stat-weight');
  assert.equal(await page.locator('#unitsSelect').inputValue(),'metric');
  assert.equal(await page.locator('#stat-bmi').isVisible(),true);
  assert.equal(await page.locator('#panel-calendar').isVisible(),true);

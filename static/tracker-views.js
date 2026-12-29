@@ -73,17 +73,26 @@ function renderGoalProgress(){
   for(const [key,f] of Object.entries(goalFields)){
     const a=GoalAnalytics.analyze(state,key,localDate());if(!a)continue;
     const row=document.createElement('section');row.className='goal-analysis';
+    if(a.pct!=null){
+      const ring=goalText(row,'span',Math.floor(a.pct)+'%','goal-ring');
+      ring.style.setProperty('--completion',a.pct+'%');
+      ring.setAttribute('aria-hidden','true');
+    }
     goalText(row,'h3',config[key].label);
     goalText(row,'p',t('Target: ')+displayMetric(a.target,key)+unitFor(key)+' · '+t('Baseline: ')+(a.start==null?'—':displayMetric(a.start,key)+unitFor(key))+' · '+fmtDate(a.startDate),'help');
     if(a.current==null){goalText(row,'p',t('Add a measurement on or after the goal start date to see progress.'),'help');panel.append(row);continue;}
-    goalText(row,'p',t('7-day average: ')+displayMetric(a.current,key)+unitFor(key)+' · '+Math.round(a.pct)+t('% complete'));
-    const bar=document.createElement('progress');bar.max=100;bar.value=a.pct;bar.style.width='100%';bar.setAttribute('aria-label',config[key].label+t(' goal progress'));row.append(bar);
+    goalText(row,'p',t('7-day average: ')+displayMetric(a.current,key)+unitFor(key)+' · '+Math.floor(a.pct)+t('% complete'));
+
     const milestones=document.createElement('div');milestones.className='goal-milestones';
     for(const n of [25,50,75,100]){const badge=goalText(milestones,'span',(a.pct>=n?'✓ ':'')+n+'%');badge.className=a.pct>=n?'met':'';}
     row.append(milestones);
     if(a.planned!=null){const delta=a.current-a.planned;goalText(row,'p',t('Planned value on last measurement date: ')+displayMetric(a.planned,key)+unitFor(key)+' · '+t('Difference: ')+(delta>0?'+':'')+displayMetric(delta,key)+config[key].unit,'help');}
     if(a.deadline!=null){goalText(row,'p',t('Target date: ')+fmtDate(GoalAnalytics.iso(a.deadline))+(a.deadline<GoalAnalytics.day(localDate())?' · '+t('Date passed'):'')+(a.deadline<=a.startDay?' · '+t('Planned path unavailable: target date is not after start date.'):''),'help');}
     goalText(row,'p',a.pct>=100?t('Target reached in recorded trend.'):a.forecast?t('Estimated target date: ')+fmtDate(GoalAnalytics.iso(a.forecast)):t('No reliable target-date estimate yet.'),'goal-forecast');
+    if(a.interval&&a.interval[0]!==a.interval[1]){
+      goalText(row,'p',t('Trend range')+' · '+a.interval.map(d=>fmtDate(GoalAnalytics.iso(d))).join(' – '),'help');
+      goalText(row,'p',t('Based on the 95% slope interval at your current average. Future readings can fall outside this range.'),'help');
+    }
     goalChart(row,a,key);panel.append(row);
   }
   renderGoalHistory();
