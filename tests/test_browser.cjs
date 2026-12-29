@@ -54,8 +54,12 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  assert.match(await page.innerText('#indicatorAdvice'),/65 or older/);
  assert.match(await page.innerText('#indicator-fat'),/Average/);
  assert.match(await page.innerText('#indicator-fat'),/-2 pp/);
- await page.click('#indicator-bmi details:last-child summary');
- assert.match(await page.innerText('#indicator-bmi'),/Overweight → Healthy weight/);
+ const bmiHistory=page.locator('#indicator-bmi details').filter({hasText:'Classification changes'});
+ await bmiHistory.locator('summary').click();
+ // The toggle event populates the list asynchronously after the click.
+ const bmiChange=bmiHistory.getByRole('listitem');
+ await bmiChange.waitFor({state:'visible'});
+ assert.match(await bmiChange.innerText(),/Overweight → Healthy weight/);
  await page.click('[data-metric="bmi"]');
  assert.match(await page.innerText('#indicatorLegend'),/Overweight/);
  await page.uncheck('#indicatorEnabled');
