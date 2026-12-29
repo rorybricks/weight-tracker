@@ -21,7 +21,7 @@ check_js() {
 printf '## JavaScript regression tests\n\n| Suite | Result |\n| --- | --- |\n' >> "$summary"
 for test in tests/test_*.cjs; do
     case "$test" in
-      */test_browser.cjs) continue ;; # optional integration test
+      */test_browser.cjs) continue ;; # runs separately against the packaged app
     esac
     check_js "$test" "$test"
 done

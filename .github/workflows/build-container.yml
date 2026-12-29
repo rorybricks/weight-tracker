@@ -2,11 +2,9 @@ name: Build and publish container
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -17,69 +15,105 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  quality:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    env:
+      IMAGE: weight-tracker:sha-${{ github.sha }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - name: Set up Node
-        uses: actions/setup-node@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - name: Install Python dependencies
-        run: python -m pip install -r requirements.txt
-      - name: Run unit tests and JavaScript syntax checks
-        run: sh scripts/test.sh
-
-  build-and-push:
-    needs: quality
-    permissions:
-      contents: read
-      packages: write
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-
-      - name: Set image name
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
-
+          package-manager-cache: false
+      - name: Validate release version
+        id: release
+        run: |
+          version=$(python -c 'from tracker import VERSION; print(VERSION)')
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install dependencies
+        id: install
+        run: |
+          python -m pip install -r requirements.txt
+          npm ci
+          npx --no-install playwright install --with-deps chromium
+      - name: Regression tests and syntax checks
+        id: quality
+        run: GITHUB_STEP_SUMMARY="$RUNNER_TEMP/quality.md" sh scripts/test.sh
       - name: Build container
+        id: build
         run: |
           docker build --pull -f Containerfile \
             --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
-            -t "${IMAGE}:latest" \
-            -t "${IMAGE}:sha-${GITHUB_SHA}" .
-
-      - name: Verify packaged Python code with regression tests
+            --label "org.opencontainers.image.version=${{ steps.release.outputs.version }}" \
+            -t "$IMAGE" .
+          docker save -o "$RUNNER_TEMP/tracker.tar" "$IMAGE"
+      - name: Container regression tests
+        id: packaged
         run: |
           docker run --rm -i -e TRACKER_REQUEST_LOG=0 -v "$PWD/tests:/tests:ro" --entrypoint python \
-            "${IMAGE}:sha-${GITHUB_SHA}" - /tests "Container regression tests" \
-            < scripts/regression-report.py >> "$GITHUB_STEP_SUMMARY"
-
+            "$IMAGE" - /tests "Container regression tests" \
+            < scripts/regression-report.py > "$RUNNER_TEMP/packaged.md"
       - name: Smoke test
-        run: sh scripts/smoke-test.sh "${IMAGE}:sha-${GITHUB_SHA}"
+        id: smoke
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: GITHUB_STEP_SUMMARY="$RUNNER_TEMP/smoke.md" sh scripts/smoke-test.sh "$IMAGE"
+      - name: Chromium integration test
+        id: browser
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: sh scripts/browser-test.sh "$IMAGE"
+      - name: Scan image with Trivy
+        id: scan
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          # Trivy 0.77.0 scans the saved image without Docker socket access.
+          docker run --rm -v "$RUNNER_TEMP/tracker.tar:/image.tar:ro" \
+            aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --input /image.tar --scanners vuln --severity HIGH,CRITICAL \
+            --ignore-unfixed --exit-code 1 --format json > "$RUNNER_TEMP/trivy.json"
+      - name: Consolidated test report
+        if: ${{ always() }}
+        env:
+          CHECKS: ${{ toJSON(steps) }}
+        run: python scripts/ci-summary.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Save tested image for publication
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v6
+        with:
+          name: tested-container
+          path: ${{ runner.temp }}/tracker.tar
+          retention-days: 1
+          if-no-files-found: error
 
-      - name: Log in to GitHub Container Registry
+  publish:
+    needs: checks
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: tested-container
+      - name: Publish tested image
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.checks.outputs.version }}
         run: |
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
-            --username "$GITHUB_ACTOR" --password-stdin
-
-      - name: Publish image
-        run: |
-          docker push "${IMAGE}:sha-${GITHUB_SHA}"
-          docker push "${IMAGE}:latest"
+          docker load -i tracker.tar
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for tag in "sha-$GITHUB_SHA" "v$VERSION" "${VERSION%.*}" latest; do
+            docker tag "weight-tracker:sha-$GITHUB_SHA" "$image:$tag"
+            docker push "$image:$tag"
+          done

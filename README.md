@@ -1,4 +1,4 @@
-# Weight & Body Tracker v1.5 — Flask + SQLite
+# Weight & Body Tracker v1.5.1 — Flask + SQLite
 
 A single-user, local-first Progressive Web App. The existing dashboard,
 calculations, goals, calendar, charts, dark mode and exports remain intact.
@@ -294,22 +294,36 @@ exports remain important.
 
 ## GitHub Actions / GHCR
 
-The included `.github/workflows/build-container.yml` runs the quality test
-job on pull requests and main, then builds and tests the container on main and
-publishes `latest` and `sha-<commit>` tags to GHCR using the repository
-`GITHUB_TOKEN` with `packages: write`.
-Before publishing, the workflow starts the image with disposable credentials
-and fresh volumes. It checks readiness, the home page, an icon, login, authenticated
-sync and the integrity of the initial SQLite backup. To repeat locally, run
-`sh scripts/smoke-test.sh IMAGE` with Docker, curl and Python 3 installed.
+Pull requests and main builds run the same checks. The Actions summary
+combines individual Python tests, JavaScript suites, syntax checks, packaged
+regression tests, smoke checks, Chromium and Trivy. A failed check blocks
+publication. The browser and smoke tests use separate disposable containers.
+
+Trivy scans the saved image for OS and Python vulnerabilities. Fixable
+High and Critical findings or a scanner error block publication. Unfixed
+findings and lower severities are outside this gate. Update the pinned
+scanner digest in the workflow when upgrading Trivy.
+
+Only the publish job on main receives package write access. It loads the
+tested image from a one-day Actions artifact and pushes `sha-<commit>`,
+`v1.5.1`, `1.5` and `latest` to GHCR. Version tags move on subsequent builds
+of the same version. Pin a registry digest for an immutable deployment.
+
+For each release set `VERSION` in `tracker/__init__.py` to a stable
+`MAJOR.MINOR.PATCH` value. The Flask server uses it for the footer,
+diagnostics and offline cache. CI uses it for the image version label,
+tags and summary. Bump the patch before shipping changed cached assets.
+
+Run the image tests locally with Docker, curl, Python 3 and Node.js 22.
 Keep runtime secrets on your Podman host.
 
-The GitHub Actions run summary and the Smoke test log show PASS, FAIL or
-SKIP for each check. Independent checks continue after a failure. Any
-failure blocks image publication.
-The run summary also lists individual Python tests in the quality job and
-inside the container, plus each JavaScript suite and syntax check. Detailed
-failure traces stay in the job logs.
+```bash
+docker build -f Containerfile -t weight-tracker:test .
+sh scripts/smoke-test.sh weight-tracker:test
+npm ci
+npx playwright install --with-deps chromium
+sh scripts/browser-test.sh weight-tracker:test
+```
 
 After the pipeline succeeds:
 
@@ -673,7 +687,7 @@ for test in advanced preferences insights goals goal_i18n merge client tracker s
 done
 ```
 
-An optional Playwright integration scenario is included in
+The automated Playwright integration scenario is in
 `tests/test_browser.cjs`. It must be run only against a **disposable test server**
 with a new SQLite database because it writes sample measurements and goals.
 Install Playwright/Chromium separately, start Flask with test credentials and
@@ -728,7 +742,7 @@ the v9 PWA before editing/synchronizing anything. Do not downgrade the
 application without reviewing the backup and migration implications.
 
 Python and JavaScript regression tests remain enabled, including
-`tests/test_insights.cjs`. The optional Chromium test also covers localized
+`tests/test_insights.cjs`. The Chromium test also covers localized
 reports, the energy calculator, offline notes and synchronization.
 
 ## v1.3 — Personalization
@@ -791,7 +805,7 @@ each device to install service worker cache v10 and the new centralized
 
 Python and
 JavaScript regression tests remain enabled, including maintenance pause,
-pending-request recovery and unit conversions. The optional Playwright
+pending-request recovery and unit conversions. The Playwright
 test covers offline personalization, Dutch labels and reset as well as the
 existing v1.2 scenarios.
 
@@ -925,10 +939,8 @@ python -m pip install -r requirements.txt
 sh scripts/test.sh
 ```
 
-The GitHub workflow checks pull requests and main; publishing to GHCR is
-restricted to main after a successful quality job. The publishing job
-also executes Python unit tests inside the built image. The optional
-Chromium test remains separate and uses a disposable Flask server.
+The GitHub workflow checks pull requests and main. Only successful main
+builds are published. See [GitHub Actions / GHCR](#github-actions--ghcr).
 
 ### Upgrade from v1.3
 
@@ -992,7 +1004,7 @@ and use the shared English/Dutch translation dictionary (`static/i18n.js`).
 The new dashboard panels can be hidden using Personalization. Existing chart
 preferences, units, notes, goals, sync protocol, SQLite schema, daily database
 backup and restore commands remain compatible. The existing text weekly
-report, JSON backups and CSV exports are retained. The PWA asset cache is v13.
+report, JSON backups and CSV exports are retained. The PWA cache follows the release version.
 
 ### Upgrade from v1.4
 
@@ -1005,6 +1017,6 @@ for v1.5.
 ### Validation
 
 The standard `sh scripts/test.sh` includes the v1.5 analytics, CSV, PDF,
-and recovery tests. The optional real Chromium integration scenario tests
+and recovery tests. The real Chromium integration scenario tests
 both languages, offline PDF downloads, CSV preview, offline recovery and
 synchronization against a disposable SQLite server.

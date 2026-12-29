@@ -33,6 +33,16 @@ class ProductionTest(unittest.TestCase):
     def login(self):
         return self.client.post("/api/login", json={"password": PASSWORD}, headers=HEADERS)
 
+    def test_release_version(self):
+        self.assertRegex(VERSION, r"^(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}$")
+        for path in ("/", "/nl.html", "/index.html", "/sw.js"):
+            response = self.client.get(path)
+            self.assertIn(f"v{VERSION}", response.get_data(as_text=True))
+            self.assertNotIn(b"__TRACKER_VERSION__", response.data)
+            self.assertTrue(response.cache_control.no_cache)
+            cached = self.client.get(path, headers={"If-None-Match": response.headers["ETag"]})
+            self.assertEqual(cached.status_code, 304)
+
     def test_external_scripts_and_security_headers(self):
         resp = self.client.get("/")
         self.assertEqual(resp.status_code, 200)

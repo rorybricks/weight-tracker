@@ -1,4 +1,4 @@
-// Optional integration test: npm install --no-save playwright; start Flask on localhost.
+// Integration test: npm install --no-save playwright; start Flask on localhost.
 if(process.env.TRACKER_DISPOSABLE_TEST!=='1')throw Error('Use a disposable test instance; this test writes sample measurements.');
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -11,10 +11,11 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  await page.goto(URL_BASE);await page.locator('#syncPassword').fill(process.env.TRACKER_PASSWORD);await page.locator('#syncLogin button').click();
  await page.waitForFunction(()=>document.querySelector('#syncStatus').textContent.startsWith('Synced'));
  const diagnostics=await page.evaluate(async()=>{const r=await fetch('/api/status');return {status:r.status,data:await r.json(),requestId:r.headers.get('X-Request-ID')};});
- assert.equal(diagnostics.status,200);assert.equal(diagnostics.data.version,'1.5');assert.equal(diagnostics.data.database,'ready');assert.match(diagnostics.requestId,/^[a-f0-9]{32}$/);
+ assert.equal(diagnostics.status,200);assert.match(diagnostics.data.version,/^\d+\.\d+\.\d+$/);assert.equal(diagnostics.data.database,'ready');assert.match(diagnostics.requestId,/^[a-f0-9]{32}$/);
  await page.locator('.diagnostics summary').click();await page.locator('#diagnosticsRefresh').click();
  await page.waitForFunction(()=>document.querySelector('#diagnosticsResult').textContent.includes('Database readiness'));
- assert.match(await page.locator('#diagnosticsResult').innerText(),/1.5/);
+ assert.ok((await page.locator('#diagnosticsResult').innerText()).includes(diagnostics.data.version));
+ assert.ok((await page.locator('.app-credit').innerText()).startsWith('v'+diagnostics.data.version+' ·'));
  const seed=await page.evaluate(async()=>{
   const base=(await (await fetch('/api/sync')).json());
   const date=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);

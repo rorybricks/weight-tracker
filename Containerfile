@@ -1,10 +1,10 @@
 FROM docker.io/library/python:3.13-alpine
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-LABEL org.opencontainers.image.version="1.5"
 COPY requirements.txt .
-RUN apk add --no-cache tzdata \
+RUN apk upgrade --no-cache && apk add --no-cache tzdata \
     && pip install --no-cache-dir -r requirements.txt \
+    && python -m pip uninstall -y pip \
     && addgroup -S -g 10001 tracker \
     && adduser -S -D -H -u 10001 -G tracker tracker \
     && mkdir -p /data /backups && chown 10001:10001 /data /backups && chmod 0700 /backups
