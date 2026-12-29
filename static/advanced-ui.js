@@ -150,12 +150,12 @@ $('csvApply').onclick=()=>{
 // clients or a database restore accidentally deleting/reintroducing tombstones.
 const RECOVERY_KEY='weightBodyTracker.recovery.v1';let lastDeletedId=null;
 function readRecovery(){
- const raw=localStorage.getItem(RECOVERY_KEY);if(raw===null)return [];
+ const raw=profileStorage().getItem(RECOVERY_KEY);if(raw===null)return [];
  const items=JSON.parse(raw);
  if(!Array.isArray(items)||items.length>100||!items.every(x=>x&&typeof x.id==='string'&&typeof x.deletedAt==='string'&&x.entry&&validState({...state,entries:[x.entry]})))throw Error();
  return items;
 }
-function writeRecovery(items){localStorage.setItem(RECOVERY_KEY,JSON.stringify(items));}
+function writeRecovery(items){profileStorage().setItem(RECOVERY_KEY,JSON.stringify(items));}
 function captureDeleted(entry){
  try{
    const items=readRecovery();

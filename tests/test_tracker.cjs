@@ -241,3 +241,18 @@ run("const idx=readRecovery().findIndex(e=>e.entry.note==='recover');$('recovery
 assert.equal(run("state.entries.find(e=>e.date==='2026-12-28').note"),'recover');
 assert.equal(run("readRecovery().some(e=>e.entry.note==='recover')"),false);
 console.log('PASS: custom ranges, longer rolling charts, CSV preview/default duplicate protection, local recovery survives reload and restores note.');
+
+for(const [today,start] of [['2026-07-31','2026-02-28'],['2024-07-31','2024-02-29'],
+                            ['2026-01-03','2025-08-03'],['2026-12-29','2026-07-29']]){
+  const profile=run("exampleProfile('"+today+"')");
+  assert.equal(run("validState(exampleProfile('"+today+"'))"),true);
+  const rows=profile.entries;
+  assert.equal(rows[0].date,start);
+  assert.equal(rows.at(-1).date,today);
+  assert.equal(rows[0].weight,72);
+  assert.equal(rows.at(-1).weight,65);
+  assert.equal(profile.goals.weight,65);
+  assert.ok(rows.length>60&&rows.every((r,i)=>r.fat&&r.waist&&(!i||r.date>rows[i-1].date)));
+  assert.ok(rows.some((r,i)=>i&&r.weight>rows[i-1].weight));
+}
+console.log('PASS: Sofia’s five-month example, month ends, leap years and 72 kg to 65 kg.');

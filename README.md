@@ -1,10 +1,26 @@
-# Weight & Body Tracker v1.9.1 — Flask + SQLite
+# Weight & Body Tracker v1.10.0 — Flask + SQLite
 
 A single-user, local-first Progressive Web App. The existing dashboard,
 calculations, goals, calendar, charts, dark mode and exports remain intact.
 Flask serves the frontend and a same-origin API; Gunicorn runs the HTTP server;
 SQLite stores the shared profile, goals and one measurement per calendar date.
 No separate database container, CDN, or cloud account is required.
+
+## v1.10.0 example profile
+
+Select **Try example** next to **Sync now** or open `./index.html?example=sofia`.
+No sign-in is required. Save any unfinished edits before switching pages.
+
+Sofia is a fictional 36-year-old woman, 166 cm tall. Her weight goes from
+72 kg to 65 kg over five calendar months ending today. Explore the charts,
+waist and body fat readings, goal progress, calendar and reports. The sample
+illustrates the app and makes no recommendation about weight or pace.
+
+The example runs in memory with synchronization disabled. Reload it to start
+over or select **Exit example** to return to your own records. Changing the
+language reloads the example. Downloads from the example have an
+`example-sofia-` filename prefix. Like other downloads, they remain on your
+device until you remove them.
 
 ## v1.9.1 German, Spanish, French and Portuguese
 
@@ -421,7 +437,7 @@ scanner digest in the workflow when upgrading Trivy.
 
 Only the publish job on main receives package write access. It loads both
 tested images from one-day artifacts and publishes a multi-platform index
-under `sha-<commit>`, `v1.9.1`, `1.9` and `latest` on GHCR. Version tags move on subsequent builds
+under `sha-<commit>`, `v1.10.0`, `1.10` and `latest` on GHCR. Version tags move on subsequent builds
 of the same version. Pin a registry digest for an immutable deployment.
 
 For each release set `VERSION` in `tracker/__init__.py` to a stable

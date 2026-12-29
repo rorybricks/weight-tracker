@@ -99,3 +99,7 @@ background:radial-gradient(closest-side,var(--paper) 78%,transparent 80%),conic-
 .stat-label{white-space:normal;overflow-wrap:anywhere}
 .header-actions select{max-width:100%}
 .indicator-settings label,.indicator-head label,.indicator-settings select{min-width:0;max-width:100%}
+.example-banner{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px;background:var(--soft);border:1px solid var(--accent)}
+.example-banner strong{font-size:18px;color:var(--accent)}
+.example-banner .help{margin-bottom:0}
+#tryExample{padding:9px 14px;border:1px solid var(--line);border-radius:10px;font-weight:600}

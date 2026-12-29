@@ -1,5 +1,10 @@
 const translations = {
   "nl": {
+    "Try example": "Voorbeeld proberen",
+    "Example profile": "Voorbeeldprofiel",
+    "Exit example": "Voorbeeld verlaten",
+    "Sofia is a fictional woman who went from 72 kg to 65 kg in five months.": "Sofia is een fictieve vrouw die in vijf maanden van 72 kg naar 65 kg ging.",
+    "Try editing the example. Changes never sync and reset when you reload or leave.": "Bewerk gerust het voorbeeld. Wijzigingen worden niet gesynchroniseerd en verdwijnen bij herladen of verlaten.",
     "BMI": "BMI",
     "Weight Tracker": "Weight Tracker",
     "Language": "Taal",
@@ -565,6 +570,11 @@ const translations = {
     "Goal history limit reached; export a backup before replacing history.": "Limiet van doelgeschiedenis bereikt; exporteer een back-up voordat je de geschiedenis vervangt."
   },
   "zh-Hans": {
+    "Try example": "体验示例",
+    "Example profile": "示例资料",
+    "Exit example": "退出示例",
+    "Sofia is a fictional woman who went from 72 kg to 65 kg in five months.": "索菲娅是一位虚构的女性，体重在五个月内从72公斤降至65公斤。",
+    "Try editing the example. Changes never sync and reset when you reload or leave.": "可自由编辑示例。更改不会同步，重新加载或退出后会重置。",
     "BMI": "BMI",
     "Body composition and health indicators": "身体成分与健康指标",
     "Show adult ranges (18+)": "显示成人参考范围（18岁及以上）",
@@ -1129,6 +1139,11 @@ const translations = {
     "Request too large": "请求过大"
   },
   "yue-Hant-HK": {
+    "Try example": "試用示例",
+    "Example profile": "示例個人資料",
+    "Exit example": "離開示例",
+    "Sofia is a fictional woman who went from 72 kg to 65 kg in five months.": "Sofia 係一位虛構嘅女士，五個月內體重由72公斤減到65公斤。",
+    "Try editing the example. Changes never sync and reset when you reload or leave.": "你可以試改示例。改動唔會同步，重新載入或者離開就會重設。",
     "BMI": "BMI",
     "Body composition and health indicators": "身體成分與健康指標",
     "Show adult ranges (18+)": "顯示成人蔘考範圍（18歲及以上）",
@@ -1693,6 +1708,11 @@ const translations = {
     "Request too large": "請求過大"
   },
   "de": {
+    "Try example": "Beispiel ausprobieren",
+    "Example profile": "Beispielprofil",
+    "Exit example": "Beispiel verlassen",
+    "Sofia is a fictional woman who went from 72 kg to 65 kg in five months.": "Sofia ist eine fiktive Frau, die in fünf Monaten von 72 kg auf 65 kg kam.",
+    "Try editing the example. Changes never sync and reset when you reload or leave.": "Probiere Änderungen aus. Sie werden nicht synchronisiert und gehen beim Neuladen oder Verlassen verloren.",
     "Body composition and health indicators": "Körperzusammensetzung und Gesundheitswerte",
     "Show adult ranges (18+)": "Referenzbereiche für Erwachsene anzeigen (18+)",
     "Body fat reference": "Referenz für Körperfett",
@@ -2257,6 +2277,11 @@ const translations = {
     "BMI": "BMI"
   },
   "es": {
+    "Try example": "Probar ejemplo",
+    "Example profile": "Perfil de ejemplo",
+    "Exit example": "Salir del ejemplo",
+    "Sofia is a fictional woman who went from 72 kg to 65 kg in five months.": "Sofia es una mujer ficticia que pasó de 72 kg a 65 kg en cinco meses.",
+    "Try editing the example. Changes never sync and reset when you reload or leave.": "Prueba a editar el ejemplo. Los cambios no se sincronizan y se pierden al recargar o salir.",
     "Body composition and health indicators": "Composición corporal e indicadores de salud",
     "Show adult ranges (18+)": "Mostrar intervalos para adultos (18+)",
     "Body fat reference": "Referencia de grasa corporal",
@@ -2821,6 +2846,11 @@ const translations = {
     "BMI": "IMC"
   },
   "fr": {
+    "Try example": "Essayer l’exemple",
+    "Example profile": "Profil d’exemple",
+    "Exit example": "Quitter l’exemple",
+    "Sofia is a fictional woman who went from 72 kg to 65 kg in five months.": "Sofia est une femme fictive dont le poids est passé de 72 kg à 65 kg en cinq mois.",
+    "Try editing the example. Changes never sync and reset when you reload or leave.": "Modifiez cet exemple. Les changements ne sont pas synchronisés et disparaissent en rechargeant ou en quittant la page.",
     "Body composition and health indicators": "Composition corporelle et indicateurs de santé",
     "Show adult ranges (18+)": "Afficher les plages pour adultes (18 ans et plus)",
     "Body fat reference": "Référence de masse grasse",
@@ -3385,6 +3415,11 @@ const translations = {
     "BMI": "IMC"
   },
   "pt-PT": {
+    "Try example": "Experimentar exemplo",
+    "Example profile": "Perfil de exemplo",
+    "Exit example": "Sair do exemplo",
+    "Sofia is a fictional woman who went from 72 kg to 65 kg in five months.": "Sofia é uma mulher fictícia que passou de 72 kg para 65 kg em cinco meses.",
+    "Try editing the example. Changes never sync and reset when you reload or leave.": "Experimente editar o exemplo. As alterações não são sincronizadas e perdem-se ao recarregar ou sair.",
     "Body composition and health indicators": "Composição corporal e indicadores de saúde",
     "Show adult ranges (18+)": "Mostrar intervalos para adultos (18+)",
     "Body fat reference": "Referência de gordura corporal",
@@ -3951,6 +3986,8 @@ const translations = {
 };
 let language = 'en';
 try { language = location.pathname.endsWith('/nl.html') ? 'nl' : (localStorage.getItem('weightBodyTracker.language') || 'en'); } catch(e) {}
+const examplePage=location.search && new URLSearchParams(location.search);
+if(examplePage && examplePage.get('example')==='sofia')language=examplePage.get('lang')||language;
 if (language!=='en' && !Object.hasOwn(translations,language)) language='en';
 const t = key => translations[language]?.[key] ?? key;
 document.documentElement.lang=language;
@@ -3959,4 +3996,11 @@ for(const el of document.querySelectorAll('[data-i18n]')) el.textContent=t(el.da
 for(const attr of ['aria-label','placeholder','title']) for(const el of document.querySelectorAll('[data-i18n-'+attr+']')) el.setAttribute(attr,t(el.getAttribute('data-i18n-'+attr)));
 const languageSelect=document.getElementById('languageSelect');
 languageSelect.value=language;
-languageSelect.addEventListener('change',()=>{try{localStorage.setItem('weightBodyTracker.language',languageSelect.value)}catch(e){} location.replace('./index.html');});
+languageSelect.addEventListener('change',()=>{
+  if(examplePage && examplePage.get('example')==='sofia'){
+    location.replace('./index.html?example=sofia&lang='+encodeURIComponent(languageSelect.value));
+    return;
+  }
+  try{localStorage.setItem('weightBodyTracker.language',languageSelect.value)}catch(e){}
+  location.replace('./index.html');
+});
