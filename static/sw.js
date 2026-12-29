@@ -26,6 +26,7 @@ const ASSETS = [
   url('diagnostics.js'),
   url('advanced.js'),
   url('advanced-ui.js'),
+  url('pdf-chinese.js'),
   url('report-pdf.js'),
   url('icons/icon-192.png'),
   url('icons/icon-512.png'),

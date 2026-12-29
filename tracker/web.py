@@ -4,7 +4,7 @@ from flask import Response, request, send_from_directory
 from tracker import VERSION
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
-SCRIPTS = ("sync.js", "passkeys.js", "i18n.js", "goals.js", "insights.js", "preferences.js", "tracker-state.js", "tracker-views.js", "tracker-chart.js", "tracker.js", "indicators.js", "dashboard.js", "pwa.js", "diagnostics.js", "advanced.js", "advanced-ui.js", "report-pdf.js")
+SCRIPTS = ("sync.js", "passkeys.js", "i18n.js", "goals.js", "insights.js", "preferences.js", "tracker-state.js", "tracker-views.js", "tracker-chart.js", "tracker.js", "indicators.js", "dashboard.js", "pwa.js", "diagnostics.js", "advanced.js", "advanced-ui.js", "pdf-chinese.js", "report-pdf.js")
 
 
 def register_web(app):
