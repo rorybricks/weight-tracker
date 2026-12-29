@@ -304,6 +304,10 @@ sync and the integrity of the initial SQLite backup. To repeat locally, run
 `sh scripts/smoke-test.sh IMAGE` with Docker, curl and Python 3 installed.
 Keep runtime secrets on your Podman host.
 
+The GitHub Actions run summary and the Smoke test log show PASS, FAIL or
+SKIP for each check. Independent checks continue after a failure. Any
+failure blocks image publication.
+
 After the pipeline succeeds:
 
 ```bash
