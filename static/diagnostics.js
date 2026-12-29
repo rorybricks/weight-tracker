@@ -1,6 +1,7 @@
 'use strict';
 // On-demand authenticated diagnostics. Never cache or store server status.
 (() => {
+  if(exampleMode)return;
   const button=document.getElementById('diagnosticsRefresh');
   const result=document.getElementById('diagnosticsResult');
   button.addEventListener('click',async()=>{

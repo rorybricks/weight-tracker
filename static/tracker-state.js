@@ -13,12 +13,55 @@ const emptyGoals=()=>({weight:null,fat:null,waist:null,targetDate:null});
 const validGoals=g=>g==null||(typeof g==='object'&&!Array.isArray(g)&&(g.targetDate==null||validCalendarDate(g.targetDate))&&Object.entries(goalFields).every(([key,f])=>g[key]==null||validNum(g[key],f.min,f.max)));
 const validState=s=>s&&s.version===1&&(s.notesVersion===undefined||s.notesVersion===1)&&validGoals(s.goals)&&GoalAnalytics.valid(s)&&validNum(s.height,50,250)&&Array.isArray(s.entries)&&s.entries.length<=20000&&s.entries.every(e=>e&&validCalendarDate(e.date)&&validNum(e.weight,1,700)&&(e.fat===null||validNum(e.fat,.1,99.9))&&(e.waist==null||validNum(e.waist,1,500))&&(e.note===undefined||(typeof e.note==="string"&&e.note.length<=500&&!/[\uD800-\uDFFF]/u.test(e.note))))&&new Set(s.entries.map(e=>e.date)).size===s.entries.length;
 let state={version:1,notesVersion:1,height:180,goals:emptyGoals(),goalPlanId:null,goalHistory:[],entries:[]}, editableDate=null, metric='weight', syncMeta=null;
+// Example data lives only in this page. Never use the personal store as a fallback.
+const exampleMode=typeof location!=='undefined' && new URLSearchParams(location.search).get('example')==='sofia';
+const exampleStore=new Map();
+function profileStorage(){
+  if(!exampleMode)return localStorage;
+  return {
+    getItem:key=>exampleStore.get(key)??null,
+    setItem:(key,value)=>exampleStore.set(key,value)
+  };
+}
+
+function exampleProfile(today){
+  // Clamp the starting day for shorter months, including leap-year February.
+  const month=shiftMonth(today,-5);
+  const start=month.slice(0,8)+String(Math.min(+today.slice(-2),+monthEnd(month).slice(-2))).padStart(2,'0');
+  const days=GoalAnalytics.day(today)-GoalAnalytics.day(start);
+  const entries=[];
+  // Three readings per week with a brief plateau and a little variation.
+  const offsets=[0,2,5],noise=[0,.2,-.1,.3,0,-.2,.1,-.3,.2];
+  for(let i=0;;i++){
+    const day=Math.min(days,Math.floor(i/3)*7+offsets[i%3]);
+    const fraction=day/days;
+    const progress=fraction+0.055*Math.sin(4*Math.PI*fraction);
+    const variation=day===days?0:noise[i%noise.length];
+    const round=n=>Math.round(n*10)/10;
+    entries.push({date:addDays(start,day),weight:round(72-7*progress+variation),
+      fat:round(33-4*progress+variation/2),waist:round(86-8*progress+variation)});
+    if(day===days)break;
+  }
+  const id='a'.repeat(32);
+  const goals={weight:65,fat:null,waist:null,targetDate:today};
+  return {version:1,notesVersion:1,height:166,entries,goals,goalPlanId:id,
+    goalHistory:[{id,startDate:start,goals:{...goals},baseline:{weight:72,fat:33,waist:86}}]};
+}
+
 function warning(msg){$('storageWarning').hidden=false;$('storageWarning').textContent=msg;}
-try{const raw=localStorage.getItem(KEY);if(raw!==null){const parsed=JSON.parse(raw);if(!validState(parsed))throw Error('Invalid stored data');state=normalizeState(parsed);syncMeta=parsed.sync??null;}}catch(e){warning(t("Existing browser storage could not be read. Export any new entries as a backup."));}
+if(exampleMode){
+  state=exampleProfile(localDate());
+  $('exampleBanner').hidden=false;
+  $('syncPanel').hidden=true;
+  document.title=t('Example profile')+' · Sofia';
+  $('exitExample').onclick=()=>location.replace('./index.html');
+}else try{const raw=profileStorage().getItem(KEY);if(raw!==null){const parsed=JSON.parse(raw);if(!validState(parsed))throw Error('Invalid stored data');state=normalizeState(parsed);syncMeta=parsed.sync??null;}}catch(e){warning(t("Existing browser storage could not be read. Export any new entries as a backup."));}
 function normalizeState(s){return {version:1,notesVersion:1,height:s.height,goals:{...Object.fromEntries(Object.keys(goalFields).map(k=>[k,s.goals?.[k]??null])),targetDate:s.goals?.targetDate??null},...GoalAnalytics.canonical(s),entries:s.entries.map(({date,weight,fat,waist,note})=>({date,weight,fat,waist:waist??null,...(note?{note}:{})}))};}
 const P=TrackerPreferences;
 let preferences=P.defaults();
-try{preferences=P.normalize(JSON.parse(localStorage.getItem(P.key)));}catch(e){}
+if(exampleMode){
+  preferences.indicators={enabled:true,sex:'female',age:36};
+}else try{preferences=P.normalize(JSON.parse(profileStorage().getItem(P.key)));}catch(e){}
 const fieldMetrics={entryWeight:'weight',entryWaist:'waist',goalWeight:'weight',goalWaist:'waist',height:'height',energyHeight:'height',energyWeight:'weight'};
 const draftAnchors={};
 const fieldBounds={entryWeight:[1,700],entryWaist:[1,500],goalWeight:[1,700],goalWaist:[1,500],height:[50,250],energyHeight:[130,220],energyWeight:[35,250]};
@@ -36,7 +79,7 @@ const displayMetric=(v,m)=>v==null?'—':P.toDisplay(v,m,preferences.units).toFi
 const formatSyncMetric=(v,m)=>v==null?'—':displayMetric(v,m)+unitFor(m);
 const metricLabel=(label)=>t(preferences.units==='imperial'?label.replace('(kg)','(lb)').replace('(cm)','(in)'):label);
 function savePreferences(){
-  try{localStorage.setItem(P.key,JSON.stringify(preferences));$('prefStatus').textContent='';}
+  try{profileStorage().setItem(P.key,JSON.stringify(preferences));$('prefStatus').textContent='';}
   catch(e){$('prefStatus').textContent=t('Preferences could not be saved on this device.');}
 }
 function applyVisibility(){
@@ -90,7 +133,7 @@ for(const [group,keys] of [['cards',P.metrics],['panels',P.panels]])for(const k 
 for(const k of ['markers','goal'])$('pref-'+k).addEventListener('change',()=>{preferences.chart[k]=$('pref-'+k).checked;savePreferences();draw();});
 $('prefReset').onclick=()=>changeUnits('metric',true);
 
-function persist(next,meta=syncMeta){syncMeta=meta;let saved=true;try{localStorage.setItem(KEY,JSON.stringify({...next,sync:meta}));$('storageWarning').hidden=true;}catch(e){saved=false;warning(t("Browser storage is unavailable or full. Changes are held only while this page is open; export a backup now."));}state=next;render();window.weightSyncChanged?.();return saved;}
+function persist(next,meta=syncMeta){syncMeta=meta;let saved=true;try{profileStorage().setItem(KEY,JSON.stringify({...next,sync:meta}));$('storageWarning').hidden=true;}catch(e){saved=false;warning(t("Browser storage is unavailable or full. Changes are held only while this page is open; export a backup now."));}state=next;render();window.weightSyncChanged?.();return saved;}
 function bmi(weight){return weight/((state.height/100)**2);}
 function getValue(e,m){
  if(m==='bmi')return bmi(e.weight);

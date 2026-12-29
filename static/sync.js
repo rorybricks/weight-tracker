@@ -51,6 +51,7 @@ const TrackerMerge = (() => {
 })();
 if(typeof module!=='undefined')module.exports=TrackerMerge;
 if(typeof window!=='undefined'&&typeof document!=='undefined')(() => {
+  if(typeof exampleMode!=='undefined' && exampleMode)return;
   const M=TrackerMerge;
   const t=typeof translations !== "undefined" ? key=>translations[language]?.[key] ?? key : key=>key;
   let signedIn=false,busy=false,timer=null,conflict=null,choice=null,resetRequired=false;

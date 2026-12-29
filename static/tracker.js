@@ -38,7 +38,7 @@ $('goalsForm').addEventListener('submit',ev=>{ev.preventDefault();const goals=em
 document.querySelectorAll('[data-metric]').forEach(b=>b.onclick=()=>{metric=b.dataset.metric;preferences.chart.metric=metric;savePreferences();document.querySelectorAll('[data-metric]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();});
 $('range').addEventListener('change',()=>{preferences.chart.range=$('range').value;$('customRangeFields').hidden=preferences.chart.range!=='custom';savePreferences();draw();});for(const [id,key] of [['chartFrom','from'],['chartTo','to']])$(id).addEventListener('change',()=>{preferences.chart[key]=$(id).value;savePreferences();draw();});$('aggregation').addEventListener('change',()=>{preferences.chart.aggregation=$('aggregation').value;savePreferences();draw();});
 const csvValue=(v,m)=>v==null?'':formatMetric(v,m);
-function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function download(name,data,type){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=exampleMode?'example-sofia-'+name:name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 $('exportJson').onclick=()=>download('weight-tracker-backup-'+localDate()+'.json',JSON.stringify(state,null,2),'application/json');
 $('exportCsv').onclick=()=>download('weight-tracker-'+localDate()+'.csv',['date,weight_kg,bmi,body_fat_pct,waist_cm,fat_mass_kg,fat_free_mass_kg,waist_to_height_ratio',...ordered().map(e=>[e.date,e.weight,format(bmi(e.weight)),e.fat??'',e.waist??'',csvValue(getValue(e,'fatMass')),csvValue(getValue(e,'leanMass')),csvValue(getValue(e,'ratio'),'ratio')].join(','))].join('\r\n'),'text/csv;charset=utf-8');
 $('exportWeekly').onclick=()=>download('weight-tracker-weekly-'+localDate()+'.csv',['week_start,week_end,avg_weight_kg,avg_bmi,avg_body_fat_pct,days_logged,fat_readings,avg_waist_cm,waist_readings,avg_fat_mass_kg,avg_fat_free_mass_kg,avg_waist_to_height_ratio,change_weight_kg,change_bmi,change_body_fat_pp,change_waist_cm,change_fat_mass_kg,change_fat_free_mass_kg,change_waist_to_height_ratio',...weeklyAverages().map(e=>[e.date,e.end,format(e.weight),format(e.bmi),e.fat===null?'':format(e.fat),e.count,e.fatCount,e.waist===null?'':format(e.waist),e.waistCount,csvValue(e.fatMass),csvValue(e.leanMass),csvValue(e.ratio,'ratio'),...metricKeys.map(m=>csvValue(e.change[m],m))].join(','))].join('\r\n'),'text/csv;charset=utf-8');
@@ -51,4 +51,8 @@ $('reportDate').value=localDate();$('reportDate').max=localDate();$('composition
 updateUnits();applyVisibility();applyChartPreferences();
 $('energyHeight').value=formValue(state.height,'height');
 $('energyWeight').value=formValue(ordered().at(-1)?.weight,'weight');
+if(exampleMode){
+  $('energyAge').value=preferences.indicators.age;
+  $('energySex').value=preferences.indicators.sex;
+}
 applyTheme(themePreference);resetForm();render();
