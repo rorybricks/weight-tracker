@@ -2,7 +2,7 @@
 // Minimal, dependency-free single-page PDF. Helvetica and optional embedded Chinese text;
 // report content is generated from localized labels and numeric summaries.
 const TrackerPdf=(()=>{
- const cp1252={'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'†':134,'‡':135,'ˆ':136,'‰':137,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'˜':152,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159};
+ const cp1252={'\u202f':32,'−':45,'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'†':134,'‡':135,'ˆ':136,'‰':137,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'˜':152,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159};
  const hex=s=>Array.from(String(s),c=>(cp1252[c]??(c.codePointAt(0)<=255?c.charCodeAt(0):63)).toString(16).padStart(2,'0')).join('');
  // Use the subset's glyph IDs as PDF character IDs. The reverse map preserves
  // text selection and search even on devices without installed Chinese fonts.
@@ -67,7 +67,7 @@ const TrackerPdf=(()=>{
   }else text(42,403,report.noData,11);
   if(report.indicators){
     text(42,194,report.indicators.title,11,true);
-    const columns=used.size?[42,137,215,275,415]:[42,156,215,275,415];
+    const columns=used.size?[42,137,215,275,415]:[42,168,231,298,428];
     [report.indicators.headers,...report.indicators.rows].forEach((row,i)=>{
       const y=177-i*15;
       row.forEach((value,j)=>text(columns[j],y,value,8,i===0||j===0));

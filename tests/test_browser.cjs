@@ -225,6 +225,10 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  // Switch languages with the network disabled and check exported text and fonts.
  await context.setOffline(true);
  for(const [lang,save,heading,weekly] of [
+   ['de','Messung speichern','Körperzusammensetzung und Gesundheitswerte','Wochenbericht'],
+   ['es','Guardar medición','Composición corporal e indicadores de salud','Informe semanal'],
+   ['fr','Enregistrer la mesure','Composition corporelle et indicateurs de santé','Rapport hebdomadaire'],
+   ['pt-PT','Guardar medição','Composição corporal e indicadores de saúde','Relatório semanal'],
    ['zh-Hans','保存记录','身体成分与健康指标','每周报告'],
    ['yue-Hant-HK','儲存紀錄','身體成分與健康指標','每週報告']
  ]){
@@ -244,7 +248,11 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
    const pdfDownload=page.waitForEvent('download');
    await page.click('#pdfDownload');
    const pdf=await fs.readFile(await (await pdfDownload).path());
-   assert.ok(pdf.includes('/FontFile2')&&pdf.includes('/ToUnicode'));
+   if(lang==='zh-Hans'||lang==='yue-Hant-HK')assert.ok(pdf.includes('/FontFile2')&&pdf.includes('/ToUnicode'));
+   else {
+     const label=await page.evaluate(()=>t('Measurement'));
+     assert.ok(pdf.includes(Buffer.from(label,'latin1').toString('hex')),lang+' PDF label');
+   }
    if(process.env.TRACKER_PDF_TEST_DIR)await fs.writeFile(require('node:path').join(process.env.TRACKER_PDF_TEST_DIR,lang+'.pdf'),pdf);
    console.log('PASS: offline language persistence, measurements, text and PDF exports in '+lang);
  }
