@@ -10,7 +10,7 @@ const ctx=vm.createContext({self,caches,URL,Request,Response,fetch:async()=>{if(
 vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../static/sw.js'),'utf8'),ctx);
 async function lifecycle(name){let wait;events[name]({waitUntil:p=>wait=p});await wait;}
 async function request(path,method='GET'){let promise;events.fetch({request:new Request(new URL(path,scope),{method}),respondWith:p=>promise=p});return promise?await promise:null;}
-await lifecycle('install');assert.equal(skipped,true);assert.equal(cacheNames.get('weight-tracker-pwa:'+scope+':v__TRACKER_VERSION__').size,23);
+await lifecycle('install');assert.equal(skipped,true);assert.equal(cacheNames.get('weight-tracker-pwa:'+scope+':v__TRACKER_VERSION__').size,24);
 await lifecycle('activate');assert.equal(claimed,true);assert.equal(cacheNames.has(old),false);assert.equal(cacheNames.has(other),true);
 assert.equal(await (await request('/')).text(),'first app');
 html='updated HTML';assert.equal(await (await request('/')).text(),'updated HTML');
@@ -22,7 +22,7 @@ assert.match(await (await request('/i18n.js')).text(),/precache/);
 assert.match(await (await request('/goals.js')).text(),/precache/);
 assert.match(await (await request('/insights.js')).text(),/precache/);
 assert.match(await (await request('/preferences.js')).text(),/precache/);
-for(const asset of ['tracker-state.js','tracker-views.js','tracker-chart.js','tracker.js','pwa.js','styles.css','diagnostics.js','advanced.js','advanced-ui.js','report-pdf.js'])assert.match(await (await request('/'+asset)).text(),/precache/);
+for(const asset of ['indicators.js','tracker-state.js','tracker-views.js','tracker-chart.js','tracker.js','pwa.js','styles.css','diagnostics.js','advanced.js','advanced-ui.js','report-pdf.js'])assert.match(await (await request('/'+asset)).text(),/precache/);
 assert.equal(await request('/api/sync'),null);assert.equal(await request('/api/sync','PUT'),null);assert.equal(await request('/api/login','POST'),null);
 assert.equal(await request('/different-app'),null);assert.equal(await request('https://elsewhere.test/'),null);assert.equal(await request('/','POST'),null);
 console.log('PASS: service worker install/activate, isolated cache, online refresh, offline navigation and asset fallback, unrelated requests ignored.');

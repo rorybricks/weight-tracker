@@ -1,10 +1,44 @@
-# Weight & Body Tracker v1.7.0 — Flask + SQLite
+# Weight & Body Tracker v1.8.0 — Flask + SQLite
 
 A single-user, local-first Progressive Web App. The existing dashboard,
 calculations, goals, calendar, charts, dark mode and exports remain intact.
 Flask serves the frontend and a same-origin API; Gunicorn runs the HTTP server;
 SQLite stores the shared profile, goals and one measurement per calendar date.
 No separate database container, CDN, or cloud account is required.
+
+## v1.8.0 body composition and health indicators
+
+Check the saved height first. Under **Body composition and health indicators**,
+select **Show adult ranges (18+)**. This option starts off. Choose an optional
+male or female reference for body fat. The optional age adds context for people
+aged 65 and over. The adult tables use fixed thresholds across ages. The
+calorie calculator has separate inputs.
+
+| Indicator | Adult reference | Lower bounds in category order |
+| --- | --- | --- |
+| BMI | WHO | Underweight below 18.5, healthy weight 18.5, overweight 25, obesity classes I, II and III at 30, 35 and 40 |
+| Body fat | ACE, male | Essential fat 2%, athletic 6%, fitness 14%, average 18%, obesity range 25% |
+| Body fat | ACE, female | Essential fat 10%, athletic 14%, fitness 21%, average 25%, obesity range 32% |
+| Waist-to-height ratio | NICE | Healthy central adiposity 0.4, increased 0.5, high 0.6 |
+
+These are general screening references. Avoid using them for diagnosis or
+as personal targets. BMI can be misleading for people with high muscle mass.
+NICE uses waist-to-height ratio alongside BMI in adults with BMI below 35.
+Body fat measurements vary with the device and hydration. Values below the
+lowest waist or fat reference are shown separately.
+
+Each card uses the latest available reading for that indicator. The 30-day
+change compares the first and last readings in the last 30 calendar days,
+including today. Fat changes use percentage points. Expand a card to see
+ranges or dated category changes. The main history chart shades the visible
+ranges, including when displaying averages.
+
+Settings are stored in this browser. Current height and reference settings
+apply to the whole history. Weekly, monthly and yearly PDFs show the latest
+reading and the first and last categories within that period. The body fat
+row identifies the selected reference. Turn off adult ranges before exporting
+to omit the indicator section. Resetting preferences clears these settings.
+No changes to measurement storage or the sync API are required.
 
 ## v1.7.0 optional passkeys for sync
 
@@ -363,7 +397,7 @@ scanner digest in the workflow when upgrading Trivy.
 
 Only the publish job on main receives package write access. It loads both
 tested images from one-day artifacts and publishes a multi-platform index
-under `sha-<commit>`, `v1.7.0`, `1.7` and `latest` on GHCR. Version tags move on subsequent builds
+under `sha-<commit>`, `v1.8.0`, `1.8` and `latest` on GHCR. Version tags move on subsequent builds
 of the same version. Pin a registry digest for an immutable deployment.
 
 For each release set `VERSION` in `tracker/__init__.py` to a stable

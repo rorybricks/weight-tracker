@@ -5,10 +5,16 @@ const TrackerPreferences=(()=>{
  const metrics=['weight','bmi','fat','waist','fatMass','leanMass','ratio'];
  const panels=['chart','calendar','goals','composition','report','energy','weekly','monthly','advanced','pdf','evaluation','quality'];
  const aggregations=['daily','weekly','rolling','rolling14','rolling30','rolling90','monthly'],ranges=['all','30','90','365','custom'];
- const defaults=()=>({units:'metric',order:[...metrics],cards:Object.fromEntries(metrics.map(k=>[k,true])),panels:Object.fromEntries(panels.map(k=>[k,true])),chart:{metric:'weight',aggregation:'daily',range:'all',from:'',to:'',markers:true,goal:true}});
+ const defaults=()=>({units:'metric',indicators:{enabled:false,sex:'',age:null},order:[...metrics],cards:Object.fromEntries(metrics.map(k=>[k,true])),panels:Object.fromEntries(panels.map(k=>[k,true])),chart:{metric:'weight',aggregation:'daily',range:'all',from:'',to:'',markers:true,goal:true}});
  function normalize(raw){
   const d=defaults();if(!raw||typeof raw!=='object')return d;
   if(['metric','imperial'].includes(raw.units))d.units=raw.units;
+  const profile=raw.indicators;
+  if(profile){
+    if(['male','female'].includes(profile.sex))d.indicators.sex=profile.sex;
+    if(Number.isInteger(profile.age)&&profile.age>=18&&profile.age<=120)d.indicators.age=profile.age;
+    d.indicators.enabled=profile.enabled===true&&(profile.age==null||d.indicators.age!==null);
+  }
   if(Array.isArray(raw.order))d.order=[...new Set([...raw.order.filter(k=>metrics.includes(k)),...metrics])];
   for(const [keys,group] of [[metrics,'cards'],[panels,'panels']])for(const k of keys)if(typeof raw[group]?.[k]==='boolean')d[group][k]=raw[group][k];
   for(const [k,allowed] of [['metric',metrics],['aggregation',aggregations],['range',ranges]])if(allowed.includes(raw.chart?.[k]))d.chart[k]=raw.chart[k];
