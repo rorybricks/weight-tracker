@@ -124,7 +124,7 @@ if(typeof window!=='undefined'&&typeof document!=='undefined')(() => {
     $('syncConflictList').replaceChildren();
     for(const item of items){
       const li=document.createElement('li');
-      li.textContent=t(item.label)+t(": This device — ")+desc(item.local)+'; Server — '+desc(item.remote);
+      li.textContent=(item.label.startsWith('Goal history ')?t('Goal history')+item.label.slice(12):t(item.label))+t(": This device — ")+desc(item.local)+t('; Server — ')+desc(item.remote);
       $('syncConflictList').append(li);
     }
     status(t("Synchronization paused · review conflicting changes."));

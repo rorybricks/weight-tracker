@@ -222,7 +222,32 @@ const URL_BASE=process.env.TRACKER_TEST_URL||'http://127.0.0.1:8080';
  assert.match(await page.locator('#history').innerText(),/CSV-notitie, test/);
  await context.setOffline(false);await page.locator('#syncNow').click();
  await page.waitForFunction(async()=>{const r=await fetch('/api/sync');return r.ok&&(await r.json()).state.entries.some(e=>e.note==='CSV-notitie, test');});
- await context.setOffline(false);
+ // Switch languages with the network disabled and check exported text and fonts.
+ await context.setOffline(true);
+ for(const [lang,save,heading,weekly] of [
+   ['zh-Hans','保存记录','身体成分与健康指标','每周报告'],
+   ['yue-Hant-HK','儲存紀錄','身體成分與健康指標','每週報告']
+ ]){
+   await page.selectOption('#languageSelect',lang);
+   await page.waitForFunction(l=>document.documentElement.lang===l,lang);
+   await page.reload();
+   assert.equal(await page.inputValue('#languageSelect'),lang);
+   assert.equal(await page.innerText('#saveButton'),save);
+   assert.equal(await page.innerText('#indicators h2'),heading);
+   assert.match(await page.innerText('#history'),/Wandeling <test>/);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' overflow');
+   const textDownload=page.waitForEvent('download');
+   await page.click('#reportDownload');
+   const fs=require('node:fs/promises');
+   const text=await fs.readFile(await (await textDownload).path(),'utf8');
+   assert.ok(text.includes(weekly));
+   const pdfDownload=page.waitForEvent('download');
+   await page.click('#pdfDownload');
+   const pdf=await fs.readFile(await (await pdfDownload).path());
+   assert.ok(pdf.includes('/FontFile2')&&pdf.includes('/ToUnicode'));
+   if(process.env.TRACKER_PDF_TEST_DIR)await fs.writeFile(require('node:path').join(process.env.TRACKER_PDF_TEST_DIR,lang+'.pdf'),pdf);
+   console.log('PASS: offline language persistence, measurements, text and PDF exports in '+lang);
+ }
  assert.deepEqual(errors,[]);
  console.log('PASS: real mobile Chromium, English and Dutch charts, goal history, composition, calorie calculator, localized weekly report, offline notes, save/reload and resync, offline personalization, imperial units, reset, CSP-compatible modules, server diagnostics, custom dates/rolling charts, three offline PDF downloads, CSV preview, data quality, synchronized deletion and offline recovery.');
  }finally{await browser.close();}

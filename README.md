@@ -1,10 +1,25 @@
-# Weight & Body Tracker v1.8.0 — Flask + SQLite
+# Weight & Body Tracker v1.9.0 — Flask + SQLite
 
 A single-user, local-first Progressive Web App. The existing dashboard,
 calculations, goals, calendar, charts, dark mode and exports remain intact.
 Flask serves the frontend and a same-origin API; Gunicorn runs the HTTP server;
 SQLite stores the shared profile, goals and one measurement per calendar date.
 No separate database container, CDN, or cloud account is required.
+
+## v1.9.0 Chinese language support
+
+Use the language selector in the header to choose **普通话（简体）** for
+Mandarin in Simplified Chinese or **廣東話（繁體）** for Cantonese in
+Traditional Chinese. Dates and numbers use mainland China or Hong Kong
+formatting respectively. Changing languages reloads the page, so save any
+edits first. Refresh online after upgrading to cache the new offline assets.
+
+The PDF exporter embeds a subset of Noto Sans SC with a Unicode map for
+selectable Chinese text. The generated asset `static/pdf-chinese.js` includes
+the SIL Open Font License. After adding Chinese characters to the dictionary,
+regenerate the asset with `python scripts/subset-chinese.py /path/to/notosanssc`
+using fontTools and the Google Fonts source files named in the script.
+These tools are only needed when rebuilding the font.
 
 ## v1.8.0 body composition and health indicators
 
@@ -397,7 +412,7 @@ scanner digest in the workflow when upgrading Trivy.
 
 Only the publish job on main receives package write access. It loads both
 tested images from one-day artifacts and publishes a multi-platform index
-under `sha-<commit>`, `v1.8.0`, `1.8` and `latest` on GHCR. Version tags move on subsequent builds
+under `sha-<commit>`, `v1.9.0`, `1.9` and `latest` on GHCR. Version tags move on subsequent builds
 of the same version. Pin a registry digest for an immutable deployment.
 
 For each release set `VERSION` in `tracker/__init__.py` to a stable
@@ -723,7 +738,7 @@ Set optional weight, body fat and waist goals and a shared target date in Person
 
 ## Language / Taal
 
-Choose English or Nederlands in the header. Both languages use the same local storage, SQLite database and synchronization API. The preference is stored on the current device. One shared page, synchronization script and translation dictionary are cached for offline use. Switching language reloads the shared page. CSV formats remain unchanged; JSON backups remain backward-compatible and include new fields. The legacy `/nl.html` URL still opens the shared page in Dutch. Add translations in `static/i18n.js`.
+Choose English, Nederlands, 普通话（简体） or 廣東話（繁體） in the header. All four languages use the same local storage, SQLite database and synchronization API. The preference is stored on the current device. One shared page, synchronization script and translation dictionary are cached for offline use. Switching language reloads the shared page. CSV formats remain unchanged; JSON backups remain backward-compatible and include new fields. The legacy `/nl.html` URL still opens the shared page in Dutch. Add translations in `static/i18n.js`.
 
 ## v1.1 — Advanced goals
 
@@ -752,7 +767,7 @@ for each configured metric (weight, body fat and waist).
 - Expand Goal history to view previous target configurations and baselines.
   History includes cleared plans and distinguishes the current plan; it does not
   store retrospective attainment dates. The history is capped at 1,000 records.
-- English and Dutch use the same HTML, logic and centralized i18n dictionary.
+- All four languages use the same HTML, logic and centralized i18n dictionary.
   JSON exports include the goal history; CSV exports keep their previous format.
 - Offline changes and goal history use the same snapshot sync protocol. A
   conflicting active plan is resolved as a unit, while different history records
@@ -822,7 +837,7 @@ Use `CHROMIUM_PATH` if you have a separate Chromium executable.
   rounded to 10 kcal and are not calorie targets, dietary prescriptions or
   intended for pregnancy, breastfeeding or medical situations.
   Reference: https://pubmed.ncbi.nlm.nih.gov/2305711/.
-- English and Dutch remain centralized in `static/i18n.js`; calculation
+- Translations remain centralized in `static/i18n.js`; calculation
   helpers are in `static/insights.js`, precached in the v9 PWA shell.
 
 ### Upgrade from v1.1
@@ -1048,7 +1063,7 @@ measurement data remain compatible. The app footer shows v1.4.
 ## v1.5 — Analytics, reporting and data quality
 
 All features work locally after the updated PWA has been loaded online once,
-and use the shared English/Dutch translation dictionary (`static/i18n.js`).
+and use the shared translation dictionary (`static/i18n.js`).
 
 - **Custom date ranges:** select inclusive start and end dates in the main
   chart instead of a fixed lookback.
@@ -1061,7 +1076,7 @@ and use the shared English/Dutch translation dictionary (`static/i18n.js`).
 - **Multi-metric charts:** compare weight, body fat and waist over the same
   dates in separate aligned charts with their own scales and rolling trends.
 - **PDF reports:** export weekly (Monday–Sunday), monthly or yearly summaries
-  in English or Dutch with selected units, averages, coverage, comparison to
+  in the selected language with selected units, averages, coverage, comparison to
   the previous full calendar period, and a weight trend chart. Current periods
   end at today. Reports are generated entirely in the browser, even offline;
   they are summaries, not complete data backups.
