@@ -65,8 +65,9 @@ jobs:
 
       - name: Verify packaged Python code with regression tests
         run: |
-          docker run --rm -e TRACKER_REQUEST_LOG=0 -v "$PWD/tests:/tests:ro" --entrypoint python \
-            "${IMAGE}:sha-${GITHUB_SHA}" -m unittest discover -s /tests -v
+          docker run --rm -i -e TRACKER_REQUEST_LOG=0 -v "$PWD/tests:/tests:ro" --entrypoint python \
+            "${IMAGE}:sha-${GITHUB_SHA}" - /tests "Container regression tests" \
+            < scripts/regression-report.py >> "$GITHUB_STEP_SUMMARY"
 
       - name: Smoke test
         run: sh scripts/smoke-test.sh "${IMAGE}:sha-${GITHUB_SHA}"

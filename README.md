@@ -307,6 +307,9 @@ Keep runtime secrets on your Podman host.
 The GitHub Actions run summary and the Smoke test log show PASS, FAIL or
 SKIP for each check. Independent checks continue after a failure. Any
 failure blocks image publication.
+The run summary also lists individual Python tests in the quality job and
+inside the container, plus each JavaScript suite and syntax check. Detailed
+failure traces stay in the job logs.
 
 After the pipeline succeeds:
 
