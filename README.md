@@ -1,10 +1,35 @@
-# Weight & Body Tracker v1.5.1 — Flask + SQLite
+# Weight & Body Tracker v1.6.0 — Flask + SQLite
 
 A single-user, local-first Progressive Web App. The existing dashboard,
 calculations, goals, calendar, charts, dark mode and exports remain intact.
 Flask serves the frontend and a same-origin API; Gunicorn runs the HTTP server;
 SQLite stores the shared profile, goals and one measurement per calendar date.
 No separate database container, CDN, or cloud account is required.
+
+## v1.6.0 dashboard and insights
+
+Use **Arrange dashboard** to hide or reorder measurement cards. Drag a row
+or use its arrow buttons. Card order and visibility stay on this device.
+Resetting preferences restores the default layout. The recording calendar
+covers the current week and the previous eleven weeks, Monday first. Badges
+track recorded days and your longest consecutive streak across all entries.
+
+**Earlier** and **Later** move half a chart window. Zoom keeps the end date
+fixed. **Compare periods** opens the current selection alongside the preceding
+window of equal length. Week and month shortcuts compare the current period
+to date with the same number of days in the previous one, capped at its end.
+
+Goal rings use the latest seven-day average. The optional target date range
+projects the endpoints of a 95% Student t interval for the recent linear
+slope, holding the current average fixed. The model assumes independent
+errors and a steady trend. It cannot predict individual outcomes. Ranges
+that include a flat slope, extend beyond a year or begin in the past are
+omitted. A date range is displayed only when its endpoints differ.
+
+**About & system status** shows build metadata for CI images, last device
+sync, database readiness, maintenance mode and backup status after sign-in.
+The container probes `/health` every 30 seconds. Use `podman healthcheck run
+weight-tracker` for a manual check. The existing database format is unchanged.
 
 ## Upgrade without losing measurements
 
@@ -294,7 +319,7 @@ exports remain important.
 
 ## GitHub Actions / GHCR
 
-Pull requests and main builds run the same checks. The Actions summary
+Pull requests and main builds run the same checks on native Linux AMD64 and ARM64 runners. Each timed Actions summary
 combines individual Python tests, JavaScript suites, syntax checks, packaged
 regression tests, smoke checks, Chromium and Trivy. A failed check blocks
 publication. The browser and smoke tests use separate disposable containers.
@@ -304,9 +329,9 @@ High and Critical findings or a scanner error block publication. Unfixed
 findings and lower severities are outside this gate. Update the pinned
 scanner digest in the workflow when upgrading Trivy.
 
-Only the publish job on main receives package write access. It loads the
-tested image from a one-day Actions artifact and pushes `sha-<commit>`,
-`v1.5.1`, `1.5` and `latest` to GHCR. Version tags move on subsequent builds
+Only the publish job on main receives package write access. It loads both
+tested images from one-day artifacts and publishes a multi-platform index
+under `sha-<commit>`, `v1.6.0`, `1.6` and `latest` on GHCR. Version tags move on subsequent builds
 of the same version. Pin a registry digest for an immutable deployment.
 
 For each release set `VERSION` in `tracker/__init__.py` to a stable

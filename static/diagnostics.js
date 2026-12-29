@@ -18,6 +18,9 @@
       const date=status.backup.last_daily_date;
       const fields=[
         ['Server version',status.version],
+        ['Build date',status.built || '—'],
+        ['Commit',status.commit?.slice(0,12) || '—'],
+        ['Last synchronization',syncMeta?.lastSync ? new Date(syncMeta.lastSync).toLocaleString(t('en-GB')) : '—'],
         ['Database readiness',t(status.database==='ready'?'Ready':'Unavailable')],
         ['Maintenance mode',t(status.maintenance?'Enabled':'Disabled')],
         ['Daily backup',t(labels[status.backup.state])],

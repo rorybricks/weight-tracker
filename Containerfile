@@ -14,6 +14,10 @@ COPY static/ ./static/
 # Restrictive checkout permissions must not hide nested assets from the runtime user.
 RUN chmod -R a+rX /app/static /app/tracker
 USER 10001:10001
+ARG BUILD_COMMIT
+ARG BUILD_DATE
+ENV TRACKER_COMMIT=$BUILD_COMMIT TRACKER_BUILD_DATE=$BUILD_DATE
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/health', timeout=3).close()"]
 VOLUME ["/data", "/backups"]
 CMD ["gunicorn", "--config", "/app/gunicorn.conf.py", "--bind", "0.0.0.0:8080", "--workers", "2", "--threads", "2", "app:create_app()"]

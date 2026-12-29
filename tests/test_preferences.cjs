@@ -18,3 +18,6 @@ assert.equal(P.readInput('','waist','imperial'),null);assert(Number.isNaN(P.read
 assert.equal(P.unit('fat','imperial',true),'pp');assert.equal(P.unit('ratio','imperial'),'');
 assert.equal(P.unit('leanMass','imperial'),'lb');
 console.log('PASS: preference defaults, validation, unit conversions, exact unchanged inputs, missing values.');
+assert.deepEqual(P.normalize({order:['fat','fat','missing','weight']}).order,
+  ['fat','weight','bmi','waist','fatMass','leanMass','ratio']);
+assert.deepEqual(P.normalize({order:null}).order,P.metrics);

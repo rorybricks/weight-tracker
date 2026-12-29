@@ -25,6 +25,7 @@ function render(){
     td.append(edit,del);tr.append(td);$('history').append(tr);
     if(e.note)goalText(tr.children[0],'div',e.note,'measurement-note');
   }
+  if(typeof renderDashboard==='function')renderDashboard();
   renderAdvanced();renderRecovery();renderComposition();renderReport();renderGoalProgress();renderWeekly();renderMonthly();renderCalendar();for(const id of ['height','goalWeight','goalWaist'])delete draftAnchors[id];$('height').value=formValue(state.height,'height');for(const [key,f] of Object.entries(goalFields))$(f.id).value=formValue(state.goals[key],key);$('goalDate').value=state.goals.targetDate??'';updatePreview();draw();
 }
 function updatePreview(){const w=readField('entryWeight',state.entries.find(e=>e.date===editableDate)?.weight);$('bmiPreview').textContent=validNum(w,1,700)?format(bmi(w)):'—';}

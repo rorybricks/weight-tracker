@@ -2,6 +2,7 @@
 import datetime as dt
 import json
 import logging
+import os
 import secrets
 import sqlite3
 import time
@@ -87,7 +88,8 @@ def register_observability(app, database):
     @app.get("/api/status")
     def status():
         ready = database_ready()
-        return jsonify(version=VERSION, database="ready" if ready else "unavailable",
+        return jsonify(version=VERSION, commit=os.getenv("TRACKER_COMMIT"),
+                       built=os.getenv("TRACKER_BUILD_DATE"), database="ready" if ready else "unavailable",
                        maintenance=app.config["MAINTENANCE_MODE"],
                        backup=backup_status(app)), 200 if ready else 503
 

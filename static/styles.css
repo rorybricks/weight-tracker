@@ -32,3 +32,29 @@ textarea{box-sizing:border-box;width:100%;font:inherit;color:inherit;background:
 .advanced-card{margin:18px 0}.advanced-date-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:12px 0}.advanced-date-grid input,.advanced-date-grid select{width:100%;min-width:0}.advanced-trends{display:grid;gap:12px}.advanced-trend{border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}.advanced-trend h4{margin:0 0 6px}.advanced-trend svg{display:block;width:100%;height:auto;max-height:180px;color:var(--muted)}.advanced-actions{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:12px 0}.advanced-card h3{margin:12px 0 5px}.advanced-card hr{border:0;border-top:1px solid var(--line);margin:18px 0}.advanced-card .table-wrap{margin:10px 0}.advanced-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.advanced-summary>div{border:1px solid var(--line);padding:10px;border-radius:8px}.advanced-summary strong{display:block;font-size:1.15rem}.recovery-row,.quality-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding:9px 0}.evaluation-plan{border-top:1px solid var(--line);padding:12px 0}.advanced-card input[type=file]{max-width:100%}.advanced-card .note-preview{max-width:180px;white-space:pre-wrap;overflow-wrap:anywhere}
 
 footer .app-credit { flex-basis: 100%; text-align: center; }
+
+/* Device-local dashboard controls and activity */
+#dashboardCards:not([hidden]) {display:flex;flex-wrap:wrap}
+#dashboardCards .card {flex:1 1 calc(25% - 12px);min-width:0;overflow-wrap:anywhere}
+@media(max-width:850px){#dashboardCards .card{flex-basis:calc(50% - 8px)}}
+.layout-editor {margin:0 0 16px}
+.layout-editor summary {cursor:pointer;color:var(--accent);font-weight:600;font-size:14px}
+#cardOrder {max-width:480px}
+.layout-row,.view-tools,#achievements,.heat-labels {display:flex;align-items:center;gap:8px}
+.layout-row {padding:6px 0;border-bottom:1px solid var(--line);cursor:grab}
+.layout-row label {display:flex;align-items:center;gap:10px;flex:1;margin:0}
+.layout-row input {width:18px;height:18px;accent-color:var(--accent)}
+.layout-row button {min-width:40px;min-height:38px}
+.view-tools,#achievements {flex-wrap:wrap;margin:12px 0}
+.activity {display:grid;grid-template-columns:1fr minmax(210px,320px);align-items:center;gap:16px;margin-bottom:20px}
+.activity[hidden] {display:none}
+#activityCount {color:var(--muted);font-size:13px}
+#achievements span {background:var(--soft);color:var(--accent);padding:6px 10px;border-radius:20px;font-size:12px;font-weight:600}
+#heatmap {display:grid;grid-template-rows:repeat(7,12px);grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.heat-day {border-radius:3px;background:var(--line)}
+.heat-day.logged {background:var(--accent)}
+.heat-day.future {visibility:hidden}
+.heat-labels {justify-content:space-between}
+.goal-ring {float:right;display:grid;place-items:center;width:68px;height:68px;border-radius:50%;margin:0 0 8px 10px;font-weight:700;font-size:14px;
+background:radial-gradient(closest-side,var(--paper) 78%,transparent 80%),conic-gradient(var(--accent) var(--completion),var(--line) 0)}
+@media(max-width:620px){.activity{grid-template-columns:1fr;gap:4px}.view-tools .small{min-height:38px}}
