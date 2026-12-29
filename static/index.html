@@ -16,13 +16,29 @@
 <link rel="stylesheet" href="./styles.css"/>
 
 </head>
-<body>
+<body data-passkeys="__PASSKEYS__">
 <main class="wrap">
 <header><div class="brand"><div aria-hidden="true" class="mark">↗</div><div><h1><span data-i18n="Weight &amp; Body Tracker">Weight &amp; Body Tracker</span></h1><p class="subtitle"><span data-i18n="Your measurements, one day at a time.">Your measurements, one day at a time.</span></p></div></div><div class="header-actions"><a class="secondary pref-link" href="#personalization"><span data-i18n="Personalize">Personalize</span></a><label for="languageSelect">Language / Taal</label><select id="languageSelect"><option value="en">English</option><option value="nl">Nederlands</option></select><div class="privacy"><span class="dot"></span><span data-i18n="Offline-ready"> Offline-ready</span></div><div class="theme-select"><label for="themeSelect"><span data-i18n="Theme">Theme</span></label><select aria-label="Color theme" data-i18n-aria-label="Color theme" id="themeSelect"><option data-i18n="System theme" value="system">System theme</option><option data-i18n="Light" value="light">Light</option><option data-i18n="Dark" value="dark">Dark</option></select></div><button class="secondary" hidden="" id="installApp" type="button"><span data-i18n="Install app">Install app</span></button><span class="offline-status" hidden="" id="offlineStatus" role="status"><span data-i18n="Offline · local data available">Offline · local data available</span></span></div></header>
 <div hidden="" id="storageWarning" role="alert"></div>
 <section aria-label="Device synchronization" class="card sync-card" data-i18n-aria-label="Device synchronization">
 <div class="sync-head"><div><h2><span data-i18n="Device synchronization">Device synchronization</span></h2><p aria-live="polite" class="sync-status" id="syncStatus" role="status"><span data-i18n="Checking connection…">Checking connection…</span></p></div><div class="actions"><button class="secondary" id="syncNow" type="button"><span data-i18n="Sync now">Sync now</span></button><button class="secondary" hidden="" id="syncLogout" type="button"><span data-i18n="Sign out">Sign out</span></button></div></div>
 <form hidden="" id="syncLogin"><div class="field"><label for="syncPassword"><span data-i18n="Server password">Server password</span></label><input autocomplete="current-password" id="syncPassword" maxlength="1024" required="" type="password"/></div><button class="primary" type="submit"><span data-i18n="Sign in">Sign in</span></button></form>
+<button type="button" class="secondary" id="passkeyLogin" hidden data-i18n="Sign in with a passkey">Sign in with a passkey</button>
+<details class="diagnostics" id="passkeyManager" hidden>
+  <summary data-i18n="Manage passkeys">Manage passkeys</summary>
+  <p class="help" id="passkeyHelp"></p>
+  <div id="passkeyControls" hidden>
+    <div id="passkeyList"></div>
+    <form id="passkeyForm">
+      <div class="field"><label for="keyName" data-i18n="Passkey name">Passkey name</label>
+        <input id="keyName" maxlength="48" autocomplete="off" required></div>
+      <div class="field"><label for="keyPassword" data-i18n="Server password">Server password</label>
+        <input id="keyPassword" type="password" maxlength="1024" autocomplete="current-password" required></div>
+      <button id="keyAdd" type="submit" class="secondary" data-i18n="Add passkey">Add passkey</button>
+    </form>
+  </div>
+</details>
+<p id="passkeyMessage" class="help" role="status" hidden></p>
 <div class="sync-conflicts" hidden="" id="syncConflict"><strong><span data-i18n="Conflicting changes">Conflicting changes</span></strong><p class="help"><span data-i18n="Choose which value to keep for the conflicting items below. Non-conflicting changes are merged automatically.">Choose which value to keep for the conflicting items below. Non-conflicting changes are merged automatically.</span></p><ul id="syncConflictList"></ul><div class="actions"><button class="secondary" id="syncKeepLocal" type="button"><span data-i18n="Keep this device's conflicting values">Keep this device's conflicting values</span></button><button class="secondary" id="syncKeepRemote" type="button"><span data-i18n="Keep server's conflicting values">Keep server's conflicting values</span></button></div></div>
 <div class="sync-conflicts" hidden="" id="syncReset"><p><span data-i18n="The server database changed or was restored. Export your local backup before reconnecting.">The server database changed or was restored. Export your local backup before reconnecting.</span></p><p class="help"><span data-i18n="Use the server data for a clean restore, or merge local measurements if you want to recover newer readings.">Use the server data for a clean restore, or merge local measurements if you want to recover newer readings.</span></p><div class="actions"><button class="primary" id="syncUseServer" type="button"><span data-i18n="Use restored server data">Use restored server data</span></button><button class="secondary" id="syncReconnect" type="button"><span data-i18n="Merge local and server data">Merge local and server data</span></button></div></div>
 <p class="help" style="margin-top:10px"><span data-i18n="Measurements are saved locally, then synchronized when connected and signed in. Signing out does not erase this device's local data.">Measurements are saved locally, then synchronized when connected and signed in. Signing out does not erase this device's local data.</span></p>
@@ -97,6 +113,7 @@
 <script src="./dashboard.js"></script>
 <script src="./tracker.js"></script>
 <script src="./pwa.js"></script>
+<script src="./passkeys.js"></script>
 <script src="./sync.js"></script>
 <script src="./diagnostics.js"></script>
 </body></html>

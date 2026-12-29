@@ -58,3 +58,9 @@ footer .app-credit { flex-basis: 100%; text-align: center; }
 .goal-ring {float:right;display:grid;place-items:center;width:68px;height:68px;border-radius:50%;margin:0 0 8px 10px;font-weight:700;font-size:14px;
 background:radial-gradient(closest-side,var(--paper) 78%,transparent 80%),conic-gradient(var(--accent) var(--completion),var(--line) 0)}
 @media(max-width:620px){.activity{grid-template-columns:1fr;gap:4px}.view-tools .small{min-height:38px}}
+
+#passkeyLogin {margin-top:10px}
+#passkeyManager .field {display:grid;gap:4px}
+#passkeyList {margin-top:12px;font-size:14px}
+.key-row {display:flex;align-items:center;justify-content:space-between;gap:12px;overflow-wrap:anywhere;padding:8px 0;border-bottom:1px solid var(--line)}
+.key-row button {flex-shrink:0}

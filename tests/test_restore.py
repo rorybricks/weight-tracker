@@ -31,6 +31,7 @@ class RestoreTest(unittest.TestCase):
         with closing(sqlite3.connect(self.target)) as conn:
             conn.execute("INSERT INTO measurement(date,weight,fat,waist) VALUES('2026-12-27',81,24,99)")
             conn.execute("UPDATE profile SET revision=7,goal_weight=75")
+            conn.execute("INSERT INTO passkey VALUES ('handle',X'01',X'02',0,'device','scope')")
             conn.execute("INSERT INTO sync_receipt VALUES('request','digest',7)")
             conn.commit()
         copy_database(self.target, self.source)
@@ -61,6 +62,8 @@ class RestoreTest(unittest.TestCase):
         self.assertEqual(self.target.stat().st_mode & 0o777,0o600)
         # New Flask app accepts restored database and still uses configured auth.
         client = create_app(self.config).test_client()
+        with closing(sqlite3.connect(self.target)) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM passkey").fetchone()[0], 0)
         self.assertEqual(client.post("/api/login",json={"password":"test-long-password"},headers={"X-Tracker-Request":"1"}).status_code,200)
         remote = client.get("/api/sync").json
         self.assertEqual(remote["revision"],0)

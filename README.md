@@ -1,10 +1,42 @@
-# Weight & Body Tracker v1.6.0 — Flask + SQLite
+# Weight & Body Tracker v1.7.0 — Flask + SQLite
 
 A single-user, local-first Progressive Web App. The existing dashboard,
 calculations, goals, calendar, charts, dark mode and exports remain intact.
 Flask serves the frontend and a same-origin API; Gunicorn runs the HTTP server;
 SQLite stores the shared profile, goals and one measurement per calendar date.
 No separate database container, CDN, or cloud account is required.
+
+## v1.7.0 optional passkeys for sync
+
+Set `TRACKER_ORIGIN` to the exact public HTTPS origin used by your devices.
+Use a domain name, include any nonstandard port and omit paths. For Podman
+Quadlet, add the following line under `[Container]` with your own hostname.
+
+```ini
+Environment=TRACKER_ORIGIN=https://weight.example.nl
+```
+
+For `podman run`, use `-e TRACKER_ORIGIN=https://weight.example.nl`.
+Recreate the container with the same volumes and secrets, then refresh online.
+Leaving the setting unset keeps password-only access.
+
+1. Sign in with the server password in a current browser that supports WebAuthn
+   JSON methods. Open **Manage passkeys** in the sync panel.
+2. Name the passkey, re-enter the server password and choose **Add passkey**.
+   Confirm with your device PIN, biometrics or a compatible security key.
+3. Next time choose **Sign in with a passkey**. Keep the password for recovery
+   and for adding or removing keys. Up to 16 passkeys can be registered.
+
+Removing a key disconnects other sessions using it on their next API request.
+Delete its saved copy separately in your password manager. Your provider may
+sync passkeys across devices. The server stores public credential records in
+SQLite, including the name you entered. Private keys and biometrics stay with
+your authenticator or provider. Backups include public records, but the built-in
+restore clears registrations to prevent revoked keys from returning. Register
+again after restoring or changing the origin, password or signing secret.
+
+Passkeys protect server access. Offline measurements remain accessible to anyone
+who can open the same browser profile on your device.
 
 ## v1.6.0 dashboard and insights
 
@@ -331,7 +363,7 @@ scanner digest in the workflow when upgrading Trivy.
 
 Only the publish job on main receives package write access. It loads both
 tested images from one-day artifacts and publishes a multi-platform index
-under `sha-<commit>`, `v1.6.0`, `1.6` and `latest` on GHCR. Version tags move on subsequent builds
+under `sha-<commit>`, `v1.7.0`, `1.7` and `latest` on GHCR. Version tags move on subsequent builds
 of the same version. Pin a registry digest for an immutable deployment.
 
 For each release set `VERSION` in `tracker/__init__.py` to a stable
@@ -621,12 +653,16 @@ and [RHEL 10 container/systemd documentation](https://docs.redhat.com/en/documen
 | GET | /ready | Public SQLite readiness (503 on failure) |
 | GET | /api/status | Authenticated version, database, maintenance and daily backup status |
 | POST | /api/login | Authenticate with JSON password |
+| POST | /api/passkeys/login/options, /api/passkeys/login/finish | Start and verify passkey sign-in |
+| GET | /api/passkeys/list | List registered passkey names and handles |
+| POST | /api/passkeys/register/options, /api/passkeys/register/finish | Start and verify registration |
+| POST | /api/passkeys/remove | Revoke a passkey with the server password |
 | POST | /api/logout | End session |
 | GET | /api/sync | Fetch current revision and snapshot |
 | PUT | /api/sync | Submit snapshot with instance, revision, request ID; 409 for stale revision |
 
 API responses are not cacheable; non-read API requests require
-`X-Tracker-Request: 1` and use same-origin requests. Login attempts are
+`X-Tracker-Request: 1` and use same-origin requests. Password attempts are
 rate-limited globally to five failures followed by a one-minute cooldown.
 Keep HTTPS and network access controls in place.
 

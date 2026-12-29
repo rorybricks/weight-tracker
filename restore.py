@@ -45,6 +45,9 @@ def inspect_and_reset(path, reset=False):
                 raise RuntimeError("Could not make restored database standalone")
             with conn:
                 conn.execute("UPDATE profile SET instance=?, revision=0 WHERE id=1", (secrets.token_hex(16),))
+                # Restoring a historical snapshot must never revive revoked keys.
+                conn.execute("DROP TABLE IF EXISTS passkey")
+                conn.execute("DROP TABLE IF EXISTS used_challenge")
                 conn.execute("DELETE FROM sync_receipt")
                 conn.execute("DELETE FROM login_limit")
                 conn.execute("INSERT INTO login_limit VALUES(1,0,0)")

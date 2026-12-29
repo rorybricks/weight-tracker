@@ -60,7 +60,18 @@ if(typeof window!=='undefined'&&typeof document!=='undefined')(() => {
   if(!validMeta(syncMeta))syncMeta=null;
   const dirty=()=>!syncMeta||!!syncMeta.pending||!M.same(syncMeta.base,state);
   const stamp=()=>syncMeta?.lastSync?new Date(syncMeta.lastSync).toLocaleString(t("en-GB")):'';
+  const passkeys=window.setupPasskeys?.(api,async (action,login)=>{
+    if(busy)return;
+    busy=true;ui();
+    let success=false;
+    try{
+      success=await action();
+      if(success&&login){signedIn=true;authRequired=false;paused=false;}
+    }finally{busy=false;ui();}
+    if(success&&login)sync();
+  });
   function ui(){
+    passkeys?.(signedIn,busy);
     $('syncLogout').hidden=!signedIn;
     $('syncLogin').hidden=signedIn||!navigator.onLine;
     $('syncNow').disabled=busy;

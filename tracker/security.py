@@ -33,7 +33,9 @@ def register_security(app, auth_tag):
                 request.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site") or
                 origin == "null" or (configured and origin is not None and origin != configured)):
                 return error("Same-origin request required", 403)
-        if request.path != "/api/login" and not hmac.compare_digest(str(session.get("auth", "")), auth_tag):
+        if request.endpoint in {"login", "passkey_login_options", "passkey_login_finish"}:
+            return None
+        if not hmac.compare_digest(str(session.get("auth", "")), auth_tag):
             return error("Sign in required", 401)
 
     @app.after_request
