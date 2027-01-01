@@ -1,10 +1,62 @@
-# Weight & Body Tracker v1.10.0 — Flask + SQLite
+# Weight & Body Tracker v1.11.0 — GitHub Pages and self-hosted editions
 
 A single-user, local-first Progressive Web App. The existing dashboard,
 calculations, goals, calendar, charts, dark mode and exports remain intact.
-Flask serves the frontend and a same-origin API; Gunicorn runs the HTTP server;
+In the self-hosted edition, Flask serves the frontend and a same-origin API; Gunicorn runs the HTTP server;
 SQLite stores the shared profile, goals and one measurement per calendar date.
 No separate database container, CDN, or cloud account is required.
+
+## v1.11.0 GitHub Pages
+
+The public edition stores measurements in the current browser profile. It
+offers the dashboard, Sofia’s example, charts, goals, all eight languages,
+reports, CSV files, JSON backups and offline use. The Podman edition retains
+passwords, passkeys, synchronization, server diagnostics and automatic backups.
+There is no connection between the two editions.
+
+**Privacy and recovery.** The site host receives normal web requests for
+public files. The Pages app makes no measurement API calls. Anyone using
+your browser profile can see the data. Other pages and scripts on the same
+origin can access the same browser storage, even under a different URL path.
+For example, projects under `rorybricks.github.io` share an origin. Use a
+dedicated trusted origin for sensitive records. Keep backups private.
+
+Use **Export backup** to save JSON before clearing site data, changing
+devices or switching domains. Check that the download finished. A reminder
+appears after the first change and, if there are new changes, seven days
+after requesting a backup. **Privacy and backups → Import backup** replaces
+the current browser’s records. Export existing records first. Opening the
+site in another browser starts a separate profile.
+
+### Publish
+
+1. In the repository settings, open **Pages** and choose **GitHub Actions**
+   as the source. Never publish the repository root.
+2. Merge the Pages workflow into `main`. The **GitHub Pages** workflow
+   builds and tests the project path on pull requests. Only runs on
+   `main` can publish the tested static artifact. To redeploy, run the
+   workflow manually on `main`.
+3. Open the URL shown by the deploy job and refresh once online to cache
+   the app. A project named `weight-tracker` uses `/weight-tracker/`.
+
+### Test the Pages artifact locally
+
+Use a fresh output directory outside the repository. The build uses only
+the Python standard library. The browser test requires Node.js and Chromium.
+
+```sh
+out=$(mktemp -d)
+python3 scripts/build_pages.py "$out/weight-tracker"
+npm ci
+npx --no-install playwright install chromium
+node tests/pages.cjs "$out/weight-tracker"
+python3 -m http.server 8080 --bind 127.0.0.1 --directory "$out"
+```
+
+Open `http://127.0.0.1:8080/weight-tracker/`. The builder copies only
+listed assets, substitutes the release version, removes the server scripts
+and updates the offline cache. Do not copy databases, backups or secrets
+into the output directory.
 
 ## v1.10.0 example profile
 
@@ -437,7 +489,7 @@ scanner digest in the workflow when upgrading Trivy.
 
 Only the publish job on main receives package write access. It loads both
 tested images from one-day artifacts and publishes a multi-platform index
-under `sha-<commit>`, `v1.10.0`, `1.10` and `latest` on GHCR. Version tags move on subsequent builds
+under `sha-<commit>`, `v1.11.0`, `1.11` and `latest` on GHCR. Version tags move on subsequent builds
 of the same version. Pin a registry digest for an immutable deployment.
 
 For each release set `VERSION` in `tracker/__init__.py` to a stable

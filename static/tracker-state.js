@@ -1,5 +1,6 @@
 'use strict';
-const KEY='weightBodyTracker.v1';
+const localOnly=document.body?.dataset?.localOnly==='true';
+const KEY=localOnly?'weightBodyTracker.pages.v1':'weightBodyTracker.v1';
 const $=id=>document.getElementById(id);
 const localDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const fmtDate=d=>new Intl.DateTimeFormat(t("en-GB"),{day:'numeric',month:'short',year:'numeric'}).format(new Date(d+'T12:00:00'));
@@ -133,7 +134,7 @@ for(const [group,keys] of [['cards',P.metrics],['panels',P.panels]])for(const k 
 for(const k of ['markers','goal'])$('pref-'+k).addEventListener('change',()=>{preferences.chart[k]=$('pref-'+k).checked;savePreferences();draw();});
 $('prefReset').onclick=()=>changeUnits('metric',true);
 
-function persist(next,meta=syncMeta){syncMeta=meta;let saved=true;try{profileStorage().setItem(KEY,JSON.stringify({...next,sync:meta}));$('storageWarning').hidden=true;}catch(e){saved=false;warning(t("Browser storage is unavailable or full. Changes are held only while this page is open; export a backup now."));}state=next;render();window.weightSyncChanged?.();return saved;}
+function persist(next,meta=syncMeta){syncMeta=meta;let saved=true;try{profileStorage().setItem(KEY,JSON.stringify({...next,sync:meta}));$('storageWarning').hidden=true;}catch(e){saved=false;warning(t("Browser storage is unavailable or full. Changes are held only while this page is open; export a backup now."));}state=next;render();window.localProfileChanged?.();window.weightSyncChanged?.();return saved;}
 function bmi(weight){return weight/((state.height/100)**2);}
 function getValue(e,m){
  if(m==='bmi')return bmi(e.weight);
