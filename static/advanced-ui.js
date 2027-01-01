@@ -117,7 +117,7 @@ function renderCsvPreview(){
  if(!csvParsed.rows.length){advText(panel,'p',t('No valid rows to import.'));return;}
  const replace=$('csvConflict').value==='replace',p=A15.importPreview(state.entries,csvParsed.rows,replace);
  if(p.entries.length>20000){advText(panel,'p',t('Import exceeds the measurement limit.'),'message error');return;}
- if(!csvPayloadFits(p.entries)){advText(panel,'p',t('Import exceeds the synchronization payload limit.'),'message error');return;}
+ if(!localOnly&&!csvPayloadFits(p.entries)){advText(panel,'p',t('Import exceeds the synchronization payload limit.'),'message error');return;}
  advText(panel,'p',t('New rows')+': '+p.added+' · '+t('Existing dates found')+': '+p.duplicates+' · '+t('Rows to replace')+': '+p.replaced);
  advTable(panel,[t('Date'),t('Weight (kg)'),t('Body fat (%)'),t('Waist (cm)'),t('Measurement note'),t('Actions')],p.preview.slice(0,100).map(row=>[row.entry.date,row.entry.weight,row.entry.fat??'—',row.entry.waist??'—',row.entry.note??'',t({add:'Add',replace:'Replace',skip:'Skipped'}[row.action])]));
  // Explicitly use metric units for CSV preview, independent of dashboard units.
@@ -142,13 +142,13 @@ $('csvApply').onclick=()=>{
  if(csvFingerprint!==fingerprint()){renderCsvPreview();message($('csvMessage'),t('CSV preview changed; review it again.'),true);return;}
  if(!confirm(t('Import changes to current measurements?')))return;
  const next={...state,entries:csvPrepared.entries};
- if(!csvPayloadFits(next.entries)){message($('csvMessage'),t('Import exceeds the synchronization payload limit.'),true);return;}
+ if(!localOnly&&!csvPayloadFits(next.entries)){message($('csvMessage'),t('Import exceeds the synchronization payload limit.'),true);return;}
  if(!validState(next)){message($('csvMessage'),t('Resolve CSV errors before importing.'),true);return;}
  resetForm();const saved=persist(next);csvParsed=null;csvPrepared=null;$('csvImportFile').value='';renderCsvPreview();message($('csvMessage'),t(saved?'CSV import applied.':'Browser storage is unavailable or full. Changes are held only while this page is open; export a backup now.'),!saved);
 };
 // Local recovery copies are independent of synchronized state, to avoid older
 // clients or a database restore accidentally deleting/reintroducing tombstones.
-const RECOVERY_KEY='weightBodyTracker.recovery.v1';let lastDeletedId=null;
+const RECOVERY_KEY=localOnly?KEY+'.recovery':'weightBodyTracker.recovery.v1';let lastDeletedId=null;
 function readRecovery(){
  const raw=profileStorage().getItem(RECOVERY_KEY);if(raw===null)return [];
  const items=JSON.parse(raw);
